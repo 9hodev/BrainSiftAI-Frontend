@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
-import { ArrowLeft, ArrowRight, CheckCircle, Timer } from "lucide-react"
+import { ArrowLeft, ArrowRight, CheckCircle, GraduationCap, Timer } from "lucide-react"
 import NavbarWrapper from "@/components/navbar-wrapper"
 import Footer from "@/components/footer"
 import { useAuth } from "@/components/auth-context"
@@ -14,6 +14,8 @@ import { useRouter } from "next/navigation"
 import axiosInstance from "@/lib/axios"
 import { AnimatePresence, motion } from "framer-motion"
 import { cn } from "@/lib/utils"
+import { OptionTiles, ExplanationBox } from "@/components/answer-feedback"
+import { learnApi, relativeTime, type CheckResult } from "@/lib/learn"
 import Summary from "@/components/summary"
 import LoadingScreen from "@/components/loading-screen"
 
@@ -43,6 +45,12 @@ export default function TakeExam({ params }: Props) {
     const [isSubmitting, setIsSubmitting] = useState(false)
     // Latest submit function, so the timer effect submits the current answers.
     const submitRef = useRef<() => void>(() => {})
+    // Practice mode: untimed, each answer is checked immediately with its explanation.
+    const [mode, setMode] = useState<"exam" | "practice">("exam")
+    const [feedback, setFeedback] = useState<Record<string, CheckResult>>({})
+    const [checkingId, setCheckingId] = useState<string | null>(null)
+    const [studyState, setStudyState] = useState<"idle" | "busy" | "done">("idle")
+    const answerRef = useRef<(index: number) => void>(() => {})
     const [examResult, setExamResult] = useState<{
         examId: string;
         examTitle: string;
@@ -89,16 +97,16 @@ export default function TakeExam({ params }: Props) {
         }
     }, [isAuthenticated, isLoading, router])
     useEffect(() => {
-        if (!showSummary && timer > 0) {
+        if (!showSummary && mode === "exam" && timer > 0) {
             const interval = setInterval(() => {
                 setTimer((prev) => prev - 1)
             }, 1000)
             return () => clearInterval(interval)
-        } else if (timer === 0) {
+        } else if (timer === 0 && mode === "exam") {
             // Time is up: submit what has been answered (unanswered count as wrong).
             submitRef.current()
         }
-    }, [showSummary, timer])
+    }, [showSummary, timer, mode])
 
     // Keyboard: A–H or 1–8 picks an option, ←/→ moves between questions.
     useEffect(() => {
@@ -113,7 +121,7 @@ export default function TakeExam({ params }: Props) {
             if (/^[1-8]$/.test(key)) index = Number(key) - 1
             else if (/^[a-h]$/.test(key)) index = key.charCodeAt(0) - 97
             if (index >= 0 && index < q.options.length) {
-                setAnswers((prev) => ({ ...prev, [q.id]: index }))
+                answerRef.current(index)
             } else if (e.key === "ArrowRight" && answers[q.id] !== undefined && currentQuestion < examData.questions.length - 1) {
                 setCurrentQuestion((c) => c + 1)
             } else if (e.key === "ArrowLeft" && currentQuestion > 0) {
@@ -181,6 +189,60 @@ export default function TakeExam({ params }: Props) {
         }
     }
     submitRef.current = submitExam
+
+    const practicePick = async (index: number) => {
+        const q = examData.questions[currentQuestion]
+        if (!q || feedback[q.id] || checkingId) return
+        setAnswers((prev) => ({ ...prev, [q.id]: index }))
+        setCheckingId(q.id)
+        try {
+            const result = await learnApi.check(q.id, index)
+            setFeedback((prev) => ({ ...prev, [q.id]: result }))
+        } catch {
+            setAnswers((prev) => { const next = { ...prev }; delete next[q.id]; return next })
+        } finally {
+            setCheckingId(null)
+        }
+    }
+
+    // Practice results come from the checks already made; nothing is submitted.
+    const finishPractice = () => {
+        const results = Object.values(feedback)
+        const correct = results.filter((r) => r.isCorrect).length
+        const total = examData.questions.length
+        setExamResult({
+            examId: examId!,
+            examTitle: examData.title || "",
+            score: Math.round((correct / total) * 100),
+            correctAnswers: correct,
+            totalQuestions: total,
+            percentage: Math.round((correct / total) * 100),
+            solutions: results.map((r) => ({ questionId: r.questionId, correctAnswer: r.correctAnswer, explanation: r.explanation ?? undefined })),
+        })
+        setIsSubmitted(true)
+        window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
+    }
+
+    const studyThisExam = async () => {
+        setStudyState("busy")
+        try {
+            await learnApi.studyExam(examId!)
+            setStudyState("done")
+        } catch {
+            setStudyState("idle")
+        }
+    }
+
+    answerRef.current = (index: number) => {
+        if (mode === "practice") practicePick(index)
+        else handleAnswerChange(`option-${index}`)
+    }
+
+    const start = (nextMode: "exam" | "practice") => {
+        setMode(nextMode)
+        setShowSummary(false)
+        window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
+    }
 
     const calculateScore = () => {
         // If API result, use it
@@ -285,6 +347,14 @@ export default function TakeExam({ params }: Props) {
                             <Button className="w-full" asChild>
                                 <a href="/dashboard">Return to Dashboard</a>
                             </Button>
+                            <Button variant="outline" className="w-full" onClick={studyThisExam} disabled={studyState !== "idle"}>
+                                <GraduationCap /> {studyState === "done" ? "Added to your study hub" : studyState === "busy" ? "Adding…" : "Study this exam with spaced repetition"}
+                            </Button>
+                            {studyState === "done" && (
+                                <Button variant="ghost" className="w-full" asChild>
+                                    <a href="/learn">Open study hub <ArrowRight /></a>
+                                </Button>
+                            )}
                         </CardFooter>
                     </Card>
 
@@ -383,6 +453,11 @@ export default function TakeExam({ params }: Props) {
                                 <p className="text-sm text-muted-foreground">
                                     Question <span className="font-semibold text-foreground">{currentQuestion + 1}</span> of {examData.questions.length}
                                 </p>
+                                {mode === "practice" ? (
+                                    <div className="flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-sm font-medium text-emerald-400">
+                                        <GraduationCap className="h-4 w-4" /> Practice · {Object.values(feedback).filter((f) => f.isCorrect).length}/{Object.keys(feedback).length} correct
+                                    </div>
+                                ) : (
                                 <div className={cn(
                                     "flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-medium tabular-nums",
                                     timer <= 60 ? "border-red-400/50 bg-red-400/10 text-red-400 animate-pulse" : "border-border/70 glass"
@@ -390,6 +465,7 @@ export default function TakeExam({ params }: Props) {
                                     <Timer className="h-4 w-4" />
                                     {`${Math.floor(timer / 60).toString().padStart(2, "0")}:${(timer % 60).toString().padStart(2, "0")}`}
                                 </div>
+                                )}
                             </div>
                             <Progress value={progress} className="mt-3" />
                             <div className="mt-4 flex flex-wrap gap-1.5">
@@ -421,9 +497,16 @@ export default function TakeExam({ params }: Props) {
                         </CardHeader>
                         <CardContent>
                             <Summary content={examData.summary || []}></Summary>
-                            <Button size="lg" className="mt-6 w-full" onClick={() => { setShowSummary(false); window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior }) }}>
-                                I&apos;m ready, start the exam <ArrowRight />
-                            </Button>
+                            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                                <button onClick={() => start("exam")} className="group rounded-2xl border border-primary/40 bg-primary/10 p-4 text-left transition hover:-translate-y-0.5 hover:border-primary">
+                                    <p className="flex items-center gap-2 font-semibold"><Timer className="h-4 w-4 text-primary" /> Exam mode</p>
+                                    <p className="mt-1 text-sm text-muted-foreground">Timed. See your score and answers at the end.</p>
+                                </button>
+                                <button onClick={() => start("practice")} className="group rounded-2xl border border-border/70 bg-background/30 p-4 text-left transition hover:-translate-y-0.5 hover:border-emerald-400/60">
+                                    <p className="flex items-center gap-2 font-semibold"><GraduationCap className="h-4 w-4 text-emerald-400" /> Practice mode</p>
+                                    <p className="mt-1 text-sm text-muted-foreground">No timer. Instant feedback and an explanation after each answer.</p>
+                                </button>
+                            </div>
                         </CardContent>
                     </Card>
                 )}
@@ -443,6 +526,24 @@ export default function TakeExam({ params }: Props) {
                                     <CardTitle className="select-none text-xl leading-snug md:text-2xl">{currentQuestionData.questionText}</CardTitle>
                                 </CardHeader>
                                 <CardContent>
+                                    {mode === "practice" ? (
+                                        <>
+                                            <OptionTiles
+                                                options={currentQuestionData.options}
+                                                selected={currentQuestionId ? answers[currentQuestionId] : undefined}
+                                                correctAnswer={currentQuestionId ? feedback[currentQuestionId]?.correctAnswer : undefined}
+                                                disabled={!!(currentQuestionId && feedback[currentQuestionId]) || checkingId !== null}
+                                                onSelect={practicePick}
+                                            />
+                                            {currentQuestionId && feedback[currentQuestionId] && (
+                                                <ExplanationBox
+                                                    isCorrect={feedback[currentQuestionId].isCorrect}
+                                                    explanation={feedback[currentQuestionId].explanation}
+                                                    footer={<>Added to your review queue · next review {relativeTime(feedback[currentQuestionId].nextReviewAt)}</>}
+                                                />
+                                            )}
+                                        </>
+                                    ) : (
                                     <div role="radiogroup" className="space-y-3">
                                         {currentQuestionData.options.map((option, i) => {
                                             const selected = currentQuestionId !== undefined && answers[currentQuestionId] === i
@@ -470,6 +571,7 @@ export default function TakeExam({ params }: Props) {
                                             )
                                         })}
                                     </div>
+                                    )}
                                     <p className="mt-4 hidden text-xs text-muted-foreground md:block">
                                         Tip: press <kbd className="rounded border border-border px-1">A</kbd>–<kbd className="rounded border border-border px-1">D</kbd> to answer, <kbd className="rounded border border-border px-1">←</kbd> <kbd className="rounded border border-border px-1">→</kbd> to move.
                                     </p>
@@ -481,7 +583,11 @@ export default function TakeExam({ params }: Props) {
                                 <ArrowLeft className="mr-2 h-4 w-4" /> Previous
                             </Button>
 
-                            {currentQuestion === examData.questions.length - 1 ? (
+                            {currentQuestion === examData.questions.length - 1 && mode === "practice" ? (
+                                <Button onClick={finishPractice} disabled={!currentQuestionId || !feedback[currentQuestionId]}>
+                                    <CheckCircle className="mr-2 h-4 w-4" /> Finish practice
+                                </Button>
+                            ) : currentQuestion === examData.questions.length - 1 ? (
                                 <Button onClick={submitExam} disabled={!allQuestionsAnswered || isSubmitting}>
                                     <CheckCircle className="mr-2 h-4 w-4" /> Submit Exam
                                 </Button>
@@ -493,7 +599,7 @@ export default function TakeExam({ params }: Props) {
                         </CardFooter>
                     </Card>
                 }
-                {!allQuestionsAnswered && !showSummary && (
+                {!allQuestionsAnswered && !showSummary && mode === "exam" && (
                     <div className="mt-4 text-sm text-muted-foreground text-center">Answer all questions to submit the exam</div>
                 )}
             </main>
