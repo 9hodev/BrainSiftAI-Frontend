@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
@@ -38,6 +38,9 @@ export default function TakeExam({ params }: Props) {
     }>({ questions: [] });
     const [loadingScreen,setLoadingScreen] = useState(true);
     const [showAnswerKey, setShowAnswerKey] = useState(false)
+    const [isSubmitting, setIsSubmitting] = useState(false)
+    // Latest submit function, so the timer effect submits the current answers.
+    const submitRef = useRef<() => void>(() => {})
     const [examResult, setExamResult] = useState<{
         examId: string;
         examTitle: string;
@@ -48,6 +51,7 @@ export default function TakeExam({ params }: Props) {
         solutions: {
             questionId: string;
             correctAnswer: number;
+            explanation?: string;
         }[];
     } | null>(null)
     
@@ -89,7 +93,8 @@ export default function TakeExam({ params }: Props) {
             }, 1000)
             return () => clearInterval(interval)
         } else if (timer === 0) {
-            setIsSubmitted(true)
+            // Time is up: submit what has been answered (unanswered count as wrong).
+            submitRef.current()
         }
     }, [showSummary, timer])
 
@@ -121,7 +126,8 @@ export default function TakeExam({ params }: Props) {
     }
 
     const submitExam = async () => {
-        if (!examId) return;
+        if (!examId || isSubmitting || isSubmitted) return;
+        setIsSubmitting(true);
         
         // Convert answers to the required format
         const formattedAnswers = Object.entries(answers).map(([questionId, answer]) => ({
@@ -144,8 +150,11 @@ export default function TakeExam({ params }: Props) {
             console.error('Error submitting exam:', error);
             // Fallback to old scoring method if API fails
             setIsSubmitted(true);
+        } finally {
+            setIsSubmitting(false);
         }
     }
+    submitRef.current = submitExam
 
     const calculateScore = () => {
         // If API result, use it
@@ -274,7 +283,8 @@ export default function TakeExam({ params }: Props) {
                                 <div className="space-y-6">
                                     {examData.questions.map((question, qIndex) => {
                                         // Get correct answer from API result or fallback to question data
-                                        const correctAnswer = examResult?.solutions.find(s => s.questionId === question.id)?.correctAnswer ?? question.correctAnswer;
+                                        const solution = examResult?.solutions.find(s => s.questionId === question.id);
+                                        const correctAnswer = solution?.correctAnswer ?? question.correctAnswer;
                                         const userSelected = answers[question.id];
                                         
                                         return (
@@ -314,6 +324,12 @@ export default function TakeExam({ params }: Props) {
                                                         );
                                                     })}
                                                 </div>
+                                                {solution?.explanation && (
+                                                    <div className="mt-3 rounded-md bg-muted p-3 text-sm">
+                                                        <span className="font-medium">Explanation: </span>
+                                                        {solution.explanation}
+                                                    </div>
+                                                )}
                                             </div>
                                         );
                                     })}
@@ -403,7 +419,7 @@ export default function TakeExam({ params }: Props) {
                             </Button>
 
                             {currentQuestion === examData.questions.length - 1 ? (
-                                <Button onClick={submitExam} disabled={!allQuestionsAnswered}>
+                                <Button onClick={submitExam} disabled={!allQuestionsAnswered || isSubmitting}>
                                     <CheckCircle className="mr-2 h-4 w-4" /> Submit Exam
                                 </Button>
                             ) : (
