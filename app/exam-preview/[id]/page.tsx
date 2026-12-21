@@ -130,7 +130,7 @@ export default function ExamPreview({ params }: Props) {
                 }}
             />
 
-            <main className="flex-1 container mx-auto max-w-4xl px-4 md:px-6 py-8 mt-16">
+            <main className="flex-1 container mx-auto max-w-4xl px-4 md:px-6 pb-8 pt-28">
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
                     <div>
                         <h1 className="text-3xl font-bold tracking-tight">{title}</h1>

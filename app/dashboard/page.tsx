@@ -7,11 +7,13 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { FileUp, Plus, BookOpen, Users, Loader2, Clock, Trophy, Calendar, Search, Filter } from "lucide-react"
+import { FileUp, Plus, BookOpen, Users, Loader2, Clock, Trophy, Calendar, Search, Filter, Sparkles } from "lucide-react"
 import Link from "next/link"
 import NavbarWrapper from "@/components/navbar-wrapper"
 import Footer from "@/components/footer"
 import { useAuth } from "@/components/auth-context"
+import { QuotaCard } from "@/components/quota"
+import { useMyQuota } from "@/lib/quota"
 import axiosInstance from "@/lib/axios"
 import {
     Dialog,
@@ -66,6 +68,7 @@ type ExamHistoryGroup = {
 
 export default function Dashboard() {
     const { isAuthenticated, isLoading, user, getToken } = useAuth()
+    const quota = useMyQuota(isAuthenticated)
     const router = useRouter()
     const [myExams, setMyExams] = useState<ExamType[]>([])
     const [examHistory, setExamHistory] = useState<ExamHistoryGroup[]>([])
@@ -293,15 +296,19 @@ export default function Dashboard() {
         <div className="flex flex-col min-h-screen">
             <NavbarWrapper />
 
-            <main className="flex-1 container mx-auto max-w-6xl px-4 md:px-6 py-8 mt-16">
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+            <main className="flex-1 container mx-auto max-w-6xl px-4 md:px-6 pb-8 pt-28">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-4">
                     <div>
-                        <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-                        <p className="text-muted-foreground mt-1">Manage your exams</p>
+                        <p className="text-sm text-muted-foreground">Welcome back{user?.name ? `, ${user.name}` : ""} 👋</p>
+                        <h1 className="mt-1 text-3xl font-bold tracking-tight md:text-4xl">Your <span className="text-gradient">dashboard</span></h1>
                     </div>
+                    <Button asChild size="lg">
+                        <Link href="/create-exam"><Sparkles /> New AI exam</Link>
+                    </Button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div className="grid gap-6 lg:grid-cols-[1fr_340px] mb-8">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 content-start">
                     <StatsCard
                         title="Exams Created"
                         value={loadingStats ? "..." : stats.examsCreated.toString()}
@@ -320,6 +327,8 @@ export default function Dashboard() {
                         description="All exams you have attempted"
                         icon={<Users className="h-5 w-5 text-muted-foreground" />}
                     />
+                </div>
+                {quota.data ? <QuotaCard user={quota.data.user} system={quota.data.system} /> : <div className="h-56 animate-pulse rounded-2xl border border-border/70 glass" />}
                 </div>
 
                 <Tabs defaultValue="exams" className="w-full">                    <TabsList className="mb-6">
@@ -528,13 +537,13 @@ function StatsCard({
     icon: React.ReactNode
 }) {
     return (
-        <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium">{title}</CardTitle>
-                {icon}
+        <Card className="group gap-3 transition-transform hover:-translate-y-0.5">
+            <CardHeader className="flex flex-row items-center justify-between pb-0">
+                <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+                <span className="rounded-lg bg-accent p-2 [&_svg]:text-accent-foreground">{icon}</span>
             </CardHeader>
             <CardContent>
-                <div className="text-2xl font-bold">{value}</div>
+                <div className="text-3xl font-bold tracking-tight">{value}</div>
                 <p className="text-xs text-muted-foreground mt-1">{description}</p>
             </CardContent>
         </Card>

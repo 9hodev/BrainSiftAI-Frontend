@@ -10,6 +10,11 @@ type User = {
     plan: "free" | "pro" | "enterprise"
     isEmailVerified: boolean
     creditsRemaining: number;
+    /** No daily generation limit (accounts from before the free plan). */
+    unlimited?: boolean
+    /** False for accounts created with Google that never set a password. */
+    hasPassword?: boolean
+    googleLinked?: boolean
     profile: {
         avatar?: string
         bio?: string
@@ -37,7 +42,12 @@ type AuthContextType = {
         isEmailVerified: boolean
         creditsRemaining?: number;
         profileUrl?: string
+        unlimited?: boolean
+        hasPassword?: boolean
+        googleLinked?: boolean
     }) => void
+    /** Signs in from a login/signup/Google API response. */
+    loginWithSession: (session: any) => void
     logout: () => void
     updateProfile: (profile: Partial<User["profile"]>) => void
     updateUser: (userData: Partial<Omit<User, "profile">>) => void
@@ -50,6 +60,7 @@ const AuthContext = createContext<AuthContextType>({
     isAuthenticated: false,
     isLoading: true,
     login: () => { },
+    loginWithSession: () => { },
     logout: () => { },
     updateProfile: () => { },
     updateUser: () => { },
@@ -86,6 +97,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isEmailVerified,
         creditsRemaining,
         profileUrl,
+        unlimited,
+        hasPassword,
+        googleLinked,
     }: {
         id: number;
         email: string
@@ -97,6 +111,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isEmailVerified: boolean
         creditsRemaining?: number;
         profileUrl?: string
+        unlimited?: boolean
+        hasPassword?: boolean
+        googleLinked?: boolean
     }) => {
         const completeUser: User = {
             id,
@@ -108,6 +125,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             plan,
             isEmailVerified,
             creditsRemaining: creditsRemaining ?? 0,
+            unlimited: Boolean(unlimited),
+            hasPassword: hasPassword ?? true,
+            googleLinked: Boolean(googleLinked),
             profile: {
                 avatar: profileUrl || "/placeholder.svg?height=200&width=200",
                 bio: "",
@@ -118,9 +138,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         setUser(completeUser)
-        console.log('set,',completeUser)
         localStorage.setItem("user", JSON.stringify(completeUser))
     }
+
+    const loginWithSession = (session: any) => login({
+        id: session.id,
+        email: session.email,
+        name: session.username,
+        token: session.token,
+        refreshToken: session.refreshToken,
+        role: session.role,
+        plan: session.plan,
+        isEmailVerified: session.isEmailVerified,
+        profileUrl: session.profileUrl,
+        creditsRemaining: session.creditsRemaining,
+        unlimited: session.unlimited,
+        hasPassword: session.hasPassword,
+        googleLinked: session.googleLinked,
+    })
 
     const updateProfile = (profileData: Partial<User["profile"]>) => {
         if (!user) return
@@ -173,6 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 isAuthenticated: !!user,
                 isLoading,
                 login,
+                loginWithSession,
                 logout,
                 updateProfile,
                 updateUser,

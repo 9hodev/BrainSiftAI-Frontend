@@ -1,228 +1,110 @@
 "use client"
 
 import type React from "react"
-
 import { Suspense, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
+import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Loader2, AlertCircle } from "lucide-react"
-import NavbarWrapper from "@/components/navbar-wrapper"
-import Footer from "@/components/footer"
 import { useAuth } from "@/components/auth-context"
+import { AuthShell, FormMessage, useGoogleAuth } from "@/components/auth-shell"
+import { GoogleSignInButton, OrDivider } from "@/components/google-sign-in"
 import axiosInstance from "@/lib/axios"
 
+function errorText(err: any): string {
+  const data = err?.response?.data
+  const msg = Array.isArray(data?.error_message) ? data.error_message[0] : data?.error_message || data?.error
+  return msg || err?.message || String(err)
+}
+
 function SignupForm() {
-    const [name, setName] = useState("")
-    const [email, setEmail] = useState("")
-    const [password, setPassword] = useState("")
-    const [confirmPassword, setConfirmPassword] = useState("")
-    const [acceptTerms, setAcceptTerms] = useState(false)
-    const [isLoading, setIsLoading] = useState(false)
-    const [error, setError] = useState<string | null>(null)
+  const [name, setName] = useState("")
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [acceptTerms, setAcceptTerms] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-    const router = useRouter()
-    const searchParams = useSearchParams()
-    const { login } = useAuth()
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const { loginWithSession } = useAuth()
+  const google = useGoogleAuth()
+  const redirect = searchParams.get("redirect")
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault()
-        setIsLoading(true)
-        setError(null)
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsLoading(true)
+    setError(null)
+    try {
+      if (!name || !email || !password || !confirmPassword) throw new Error("Please fill in all fields")
+      if (password.length < 8) throw new Error("Password must be at least 8 characters")
+      if (password !== confirmPassword) throw new Error("Passwords do not match")
+      if (!acceptTerms) throw new Error("You must accept the terms and conditions")
 
-        try {
-
-            // Simple validation
-            if (!name || !email || !password || !confirmPassword) {
-                throw new Error("Please fill in all fields")
-            }
-
-            if (password.length < 8) {
-                throw new Error("Password must be at least 8 characters")
-            }
-
-            if (password !== confirmPassword) {
-                throw new Error("Passwords do not match")
-            }
-
-            if (!acceptTerms) {
-                throw new Error("You must accept the terms and conditions")
-            }
-
-            // Set authenticated state
-            const response = await axiosInstance.post(`/api/user/`, {
-                username: name,
-                password: password,
-                email: email,
-            });
-
-            login({
-                id: response.data.id,
-                email: response.data.email,
-                name: response.data.username,
-                token: response.data.token,
-                refreshToken: response.data.refreshToken,
-                role: response.data.role,
-                plan: response.data.plan,
-                isEmailVerified: response.data.isEmailVerified,
-                profileUrl: response.data.profileUrl,
-                creditsRemaining: response.data.creditsRemaining
-            })
-
-            // Check for redirect URL and redirect back, otherwise go to dashboard
-            const redirectUrl = searchParams.get("redirect")
-            if (redirectUrl) {
-                router.push(redirectUrl)
-            } else {
-                router.push("/dashboard")
-            }
-        } catch (err: any) {
-            console.log(err)
-            if (err.response) {
-                setError(err.response.data.error_message || err.response.data.error);
-            } else {
-                setError(err.message || String(err));
-            }
-        } finally {
-            setIsLoading(false)
-        }
+      const { data } = await axiosInstance.post(`/api/user/`, { username: name, password, email })
+      loginWithSession(data)
+      router.push(redirect || "/create-exam")
+    } catch (err: any) {
+      setError(errorText(err))
+    } finally {
+      setIsLoading(false)
     }
+  }
 
-    return (
-        <>
-            <NavbarWrapper />
-            <div className="flex flex-col min-h-screen items-center">
-                <main className="flex-1 container flex items-center justify-center py-12 px-4 mt-16">
-                    <Card className="w-full max-w-md">
-                        <CardHeader className="space-y-1">
-                            <CardTitle className="text-2xl font-bold">Create an account</CardTitle>
-                            <CardDescription>Enter your information to create an account</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            {error && (
-                                <Alert variant="destructive" className="mb-4 flex items-center gap-4">
-                                    <div> <AlertCircle className="h-5 w-5" /> </div>
-                                    <AlertDescription>{error}</AlertDescription>
-                                </Alert>
-                            )}
+  return (
+    <AuthShell title="Create your free account" subtitle="3 AI exams a day, unlimited practice. No credit card.">
+      {(error || google.error) && <FormMessage kind="error">{error || google.error}</FormMessage>}
 
-                            <form onSubmit={handleSubmit} className="space-y-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="name">Username</Label>
-                                    <Input
-                                        id="name"
-                                        placeholder="Your username"
-                                        value={name}
-                                        onChange={(e) => setName(e.target.value)}
-                                        disabled={isLoading}
-                                        required
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="email">Email</Label>
-                                    <Input
-                                        id="email"
-                                        type="email"
-                                        placeholder="name@example.com"
-                                        value={email}
-                                        onChange={(e) => setEmail(e.target.value)}
-                                        disabled={isLoading}
-                                        required
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="password">Password</Label>
-                                    <Input
-                                        id="password"
-                                        type="password"
-                                        placeholder="Create a password"
-                                        value={password}
-                                        onChange={(e) => setPassword(e.target.value)}
-                                        disabled={isLoading}
-                                        required
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="confirm-password">Confirm Password</Label>
-                                    <Input
-                                        id="confirm-password"
-                                        type="password"
-                                        placeholder="Confirm your password"
-                                        value={confirmPassword}
-                                        onChange={(e) => setConfirmPassword(e.target.value)}
-                                        disabled={isLoading}
-                                        required
-                                    />
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                    <Checkbox
-                                        id="terms"
-                                        checked={acceptTerms}
-                                        onCheckedChange={(checked) => setAcceptTerms(checked === true)}
-                                        disabled={isLoading}
-                                    />
-                                    <label
-                                        htmlFor="terms"
-                                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                                    >
-                                        I accept the{" "}
-                                        <Link href="/terms" className="text-primary hover:underline">
-                                            terms and conditions
-                                        </Link>
-                                    </label>
-                                </div>
-                                <Button type="submit" className="w-full" disabled={isLoading}>
-                                    {isLoading ? (
-                                        <>
-                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                            Creating account...
-                                        </>
-                                    ) : (
-                                        "Sign up"
-                                    )}
-                                </Button>
-                            </form>
-                        </CardContent>
-                        <CardFooter className="flex flex-col space-y-4">
-                            <div className="text-sm text-center text-muted-foreground">
-                                Already have an account?{" "}
-                                <Suspense>
-                                    <Link 
-                                        href={`/login${searchParams.get("redirect") ? `?redirect=${encodeURIComponent(searchParams.get("redirect")!)}` : ""}`} 
-                                        className="text-primary font-medium hover:underline"
-                                    >
-                                        Log in
-                                    </Link>
-                                </Suspense>
-                            </div>
-                        </CardFooter>
-                    </Card>
-                </main>
+      <GoogleSignInButton onCredential={google.signIn} text="signup_with" divider={<OrDivider label="or with email" />} />
 
-                <Footer />
-            </div>
-        </>
-    )
+      <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="name">Username</Label>
+          <Input id="name" autoComplete="username" placeholder="3–20 letters, numbers, - or _" value={name} onChange={(e) => setName(e.target.value)} className="h-11 rounded-xl" />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="email">Email</Label>
+          <Input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 rounded-xl" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="password">Password</Label>
+            <Input id="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 rounded-xl" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="confirm">Confirm</Label>
+            <Input id="confirm" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="h-11 rounded-xl" />
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">At least 8 characters with upper- and lowercase letters, a number and a symbol.</p>
+        <label className="flex items-start gap-3 text-sm text-muted-foreground">
+          <Checkbox checked={acceptTerms} onCheckedChange={(v) => setAcceptTerms(v === true)} className="mt-0.5" />
+          <span>
+            I agree to the <Link href="/terms" className="text-primary hover:underline">Terms</Link> and{" "}
+            <Link href="/privacy" className="text-primary hover:underline">Privacy Policy</Link>
+          </span>
+        </label>
+        <Button type="submit" size="lg" className="w-full" disabled={isLoading || google.busy}>
+          {isLoading || google.busy ? <><Loader2 className="animate-spin" /> Creating account…</> : "Create account"}
+        </Button>
+      </form>
+
+      <p className="mt-6 text-center text-sm text-muted-foreground">
+        Already have an account?{" "}
+        <Link href={`/login${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ""}`} className="font-medium text-primary hover:underline">Log in</Link>
+      </p>
+    </AuthShell>
+  )
 }
 
 export default function Signup() {
-    return (
-        <Suspense fallback={
-            <div className="flex flex-col min-h-screen">
-                <NavbarWrapper />
-                <div className="flex-1 flex items-center justify-center">
-                    <Loader2 className="h-8 w-8 animate-spin" />
-                </div>
-                <Footer />
-            </div>
-        }>
-            <SignupForm />
-        </Suspense>
-    )
+  return (
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
+      <SignupForm />
+    </Suspense>
+  )
 }
-
