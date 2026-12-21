@@ -131,7 +131,7 @@ export default function PrivacyPolicy() {
               <h2>Contact Us</h2>
               <p>If you have any questions about this Privacy Policy, please contact us at:</p>
               <p>
-                Email: privacy@brainsiftai.com
+                Email: darkmail1912@gmail.com
                 <br />
                 Address: Bangkok, Thailand
                 <br />

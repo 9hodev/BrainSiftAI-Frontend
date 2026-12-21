@@ -189,7 +189,7 @@ export default function Terms() {
               <h2>14. Contact Us</h2>
               <p>If you have any questions about these Terms, please contact us at:</p>
               <p>
-                Email: legal@brainsiftai.com
+                Email: darkmail1912@gmail.com
                 <br />
                 Address: Bangkok, Thailand
                 <br />

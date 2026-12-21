@@ -89,7 +89,7 @@ export default function Contact() {
                   <ContactInfo
                     icon={<Mail className="h-6 w-6 text-primary" />}
                     title="Email Us"
-                    content="support@brainsiftai.com"
+                    content="darkmail1912@gmail.com"
                     description="For general inquiries and support"
                   />
 
@@ -156,7 +156,7 @@ export default function Contact() {
               />
               <FaqItem
                 question="How do I report a bug or suggest a feature?"
-                answer="You can report bugs or suggest features through our contact form or by emailing support@brainsiftai.com. We value your feedback and continuously work to improve our platform based on user suggestions."
+                answer="You can report bugs or suggest features through our contact form or by emailing darkmail1912@gmail.com. We value your feedback and continuously work to improve our platform based on user suggestions."
               />
               <FaqItem
                 question="Do you offer special pricing for educational institutions?"
