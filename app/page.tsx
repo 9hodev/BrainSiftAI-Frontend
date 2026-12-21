@@ -98,7 +98,7 @@ function HeroDemo() {
               <span className="h-3 w-3 rounded-full bg-amber-400/80" />
               <span className="h-3 w-3 rounded-full bg-emerald-400/80" />
             </div>
-            <span className="text-xs text-muted-foreground">brainsift.ai/create</span>
+            <span className="text-xs text-muted-foreground">brainsift.vercel.app/create-exam</span>
           </div>
 
           {/* generation progress */}
