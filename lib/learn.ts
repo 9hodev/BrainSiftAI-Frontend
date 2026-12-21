@@ -11,6 +11,10 @@ export type CheckResult = {
     explanation: string | null
     nextReviewAt: string | null
     level: MasteryLevel
+    /** Coding questions: tests passed / total and per-test results (hidden ones without expected output). */
+    passed?: number
+    total?: number
+    tests?: { passed: boolean; hidden: boolean; input?: string; expected?: string; output?: string | null }[]
 }
 
 export type ReviewItem = {
@@ -53,6 +57,8 @@ export const learnApi = {
     review: (limit = 20) => axiosInstance.get<ReviewQueue>(`/api/learn/review?limit=${limit}`).then((r) => r.data),
     check: (questionId: string, answer: number) =>
         axiosInstance.post<CheckResult>("/api/learn/check", { questionId, answer }).then((r) => r.data),
+    checkCode: (questionId: string, outputs: string[]) =>
+        axiosInstance.post<CheckResult>("/api/learn/check", { questionId, outputs }).then((r) => r.data),
     mistakes: () => axiosInstance.get<Mistake[]>("/api/learn/mistakes").then((r) => r.data),
     studyExam: (examId: string) =>
         axiosInstance.post<{ examId: string; added: number; alreadyStudying: number }>(`/api/learn/study/${examId}`).then((r) => r.data),
