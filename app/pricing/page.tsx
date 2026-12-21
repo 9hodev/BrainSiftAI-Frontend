@@ -1,209 +1,110 @@
 "use client"
 
-import type React from "react"
 import Link from "next/link"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Check, X } from "lucide-react"
+import { motion } from "framer-motion"
+import { ArrowRight, Check, Infinity as InfinityIcon, Sparkles, Zap } from "lucide-react"
 import NavbarWrapper from "@/components/navbar-wrapper"
 import Footer from "@/components/footer"
+import { Button } from "@/components/ui/button"
+import { Reveal } from "@/components/motion"
+import { QuotaCard } from "@/components/quota"
 import { useAuth } from "@/components/auth-context"
+import { resetClock, useMyQuota, useSystemQuota } from "@/lib/quota"
 
-export default function Pricing() {
+const INCLUDED = [
+  "3 AI-generated exams per day",
+  "PDF and text input, Thai and English",
+  "Verified answers and explanations",
+  "Study summary for every AI exam",
+  "Unlimited manual exams",
+  "Unlimited practice attempts",
+  "Public exam library",
+  "MCP access for AI assistants",
+]
+
+export default function FreePlan() {
   const { isAuthenticated } = useAuth()
+  const { quota } = useSystemQuota()
+  const mine = useMyQuota(isAuthenticated)
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <NavbarWrapper />
-
-      <main className="flex-1">
-        {/* Hero Section */}
-        <section className="py-20 px-4 md:px-6 bg-gradient-to-b from-background to-secondary/20 mt-16">
-          <div className="container mx-auto max-w-6xl text-center">
-            <h1 className="text-4xl md:text-5xl font-bold tracking-tight mb-4">Simple, Transparent Pricing</h1>
-            <p className="text-lg text-muted-foreground max-w-2xl mx-auto mb-8">
-              Choose the plan that's right for you and start creating AI-powered exams today.
+      <main className="flex-1 px-4 pb-10 pt-32">
+        <div className="mx-auto max-w-5xl">
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="text-center">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-primary">Free plan</p>
+            <h1 className="text-4xl font-bold tracking-tight md:text-6xl">
+              Everything, <span className="text-gradient">free</span>
+            </h1>
+            <p className="mx-auto mt-5 max-w-2xl text-lg text-muted-foreground">
+              BrainSiftAI no longer has paid plans. Everyone gets the full product, with a fair daily limit on AI generation so the shared quota lasts.
             </p>
-          </div>
-        </section>
+          </motion.div>
 
-        {/* Pricing Cards */}
-        <section className="py-20 px-4 md:px-6">
-          <div className="container mx-auto max-w-6xl">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              {/* Free Plan */}
-              <Card className="flex flex-col border-border">
-                <CardHeader className="pb-8">
-                  <CardTitle className="text-2xl">Free</CardTitle>
-                  <div className="mt-4 flex items-baseline text-5xl font-extrabold">
-                    $0
-                    <span className="ml-1 text-xl font-medium text-muted-foreground">/month</span>
-                  </div>
-                  <CardDescription className="mt-4">Perfect for trying out BrainSiftAI</CardDescription>
-                </CardHeader>
-                <CardContent className="flex-grow">
-                  <ul className="space-y-3">
-                    <PricingFeature>3 exams per week</PricingFeature>
-                    <PricingFeature>Up to 20 questions per exam</PricingFeature>
-                    <PricingFeature>Basic content summaries</PricingFeature>
-                    <PricingFeature>Community support</PricingFeature>
-                  </ul>
-                </CardContent>
-                <CardFooter>
-                  <Button asChild className="w-full" variant="outline">
-                    <Link href={isAuthenticated ? "#" : "/signup"}>
-                      Get Started
-                    </Link>
-                  </Button>
-                </CardFooter>
-              </Card>
-
-              {/* Pro Plan */}
-              <Card className="flex flex-col relative border-primary">
-                <div className="absolute top-0 right-0 transform translate-x-2 -translate-y-2">
-                  <span className="bg-primary text-primary-foreground text-xs font-semibold px-3 py-1 rounded-full">
-                    Smart Person
-                  </span>
-                </div>
-                <CardHeader className="pb-8">
-                  <CardTitle className="text-2xl">Pro</CardTitle>
-                  <div className="mt-4 flex items-baseline text-5xl font-extrabold">
-                    $10
-                    <span className="ml-1 text-xl font-medium text-muted-foreground">/month</span>
-                  </div>
-                  <CardDescription className="mt-4">For educators and content creators</CardDescription>
-                </CardHeader>
-                <CardContent className="flex-grow">
-                  <ul className="space-y-3">
-                    <PricingFeature>Unlimited exams</PricingFeature>
-                    <PricingFeature>Up to 50 questions per exam</PricingFeature>
-                    <PricingFeature>Advanced content summaries</PricingFeature>
-                    <PricingFeature>Private exams</PricingFeature>
-                    <PricingFeature>PDF upload and processing</PricingFeature>
-                    <PricingFeature>Priority support</PricingFeature>
-                  </ul>
-                </CardContent>
-                <CardFooter>
-                  <Button asChild className="w-full">
-                    <Link href={isAuthenticated ? "#" : "/signup"}>
-                      Get Started
-                    </Link>
-                  </Button>
-                </CardFooter>
-              </Card>
-
-              {/* Enterprise Plan */}
-              <Card className="flex flex-col border-border">
-                <CardHeader className="pb-8">
-                  <CardTitle className="text-2xl">Enterprise</CardTitle>
-                  <div className="mt-4 flex items-baseline text-5xl font-extrabold">
-                    $49
-                    <span className="ml-1 text-xl font-medium text-muted-foreground">/month</span>
-                  </div>
-                  <CardDescription className="mt-4">For schools and organizations</CardDescription>
-                </CardHeader>
-                <CardContent className="flex-grow">
-                  <ul className="space-y-3">
-                    <PricingFeature>Everything in Pro</PricingFeature>
-                    <PricingFeature>Maximum 150 questions per exam</PricingFeature>
-                    <PricingFeature>Advanced analytics</PricingFeature>
-                    <PricingFeature>API access</PricingFeature>
-                    <PricingFeature>Dedicated support</PricingFeature>
-                  </ul>
-                </CardContent>
-                <CardFooter>
-                  <Button asChild className="w-full" variant="outline">
-                    <Link href="/contact">Contact Sales</Link>
-                  </Button>
-                </CardFooter>
-              </Card>
-            </div>
-          </div>
-        </section>
-
-        {/* FAQ Section */}
-        <section className="py-20 px-4 md:px-6 bg-secondary/20">
-          <div className="container mx-auto max-w-4xl">
-            <h2 className="text-3xl font-bold text-center mb-12">Frequently Asked Questions</h2>
-
-            <div className="space-y-8">
-              <FaqItem
-                question="How does the billing work?"
-                answer="We bill monthly or annually, with a discount for annual billing. You can upgrade, downgrade, or cancel your subscription at any time."
-              />
-              <FaqItem
-                question="Can I upgrade or downgrade my plan?"
-                answer="Yes, you can change your plan at any time. If you upgrade, you'll be charged the prorated difference. If you downgrade, you'll receive credit towards your next billing cycle."
-              />
-              <FaqItem
-                question="Is there a free trial?"
-                answer="Yes, all paid plans come with a 3-day free trial. No credit card required to start."
-              />
-              <FaqItem
-                question="What payment methods do you accept?"
-                answer="We accept all major credit cards, PayPal, and bank transfers for Enterprise plans."
-              />
-              <FaqItem
-                question="Do you offer discounts for educational institutions?"
-                answer="Yes, we offer special pricing for schools and universities. Please contact our sales team for more information."
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* CTA Section */}
-        <section className="py-20 px-4 md:px-6">
-          <div className="container mx-auto max-w-6xl">
-            <div className="bg-primary text-primary-foreground rounded-xl p-8 md:p-12 text-center">
-              <h2 className="text-3xl md:text-4xl font-bold mb-4">Ready to Get Started?</h2>
-              <p className="text-lg mb-8 max-w-2xl mx-auto opacity-90">
-                Join many students who are already using BrainSiftAI to create and take exams.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Button asChild size="lg" variant="secondary">
-                  <Link href="/signup">Start Free Trial</Link>
-                </Button>
-                <Button asChild size="lg" variant="outline" className="bg-transparent border-white hover:bg-white/10">
-                  <Link href="/contact">Contact Sales</Link>
-                </Button>
+          <div className="mt-14 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+            <Reveal className="relative overflow-hidden rounded-3xl border-gradient p-8">
+              <div className="flex items-baseline gap-2">
+                <span className="text-5xl font-bold">฿0</span>
+                <span className="text-muted-foreground">forever</span>
               </div>
+              <p className="mt-2 text-muted-foreground">No subscription. No credit card.</p>
+              <ul className="mt-8 grid gap-3 sm:grid-cols-2">
+                {INCLUDED.map((item) => (
+                  <li key={item} className="flex items-start gap-2 text-sm">
+                    <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-400/15 text-emerald-400"><Check className="h-3 w-3" /></span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <Button size="lg" asChild className="mt-8 group">
+                <Link href={isAuthenticated ? "/create-exam" : "/signup"}>
+                  {isAuthenticated ? "Create an exam" : "Create a free account"}
+                  <ArrowRight className="transition-transform group-hover:translate-x-1" />
+                </Link>
+              </Button>
+            </Reveal>
+
+            <div className="space-y-6">
+              {mine.data ? (
+                <Reveal delay={0.1}><QuotaCard user={mine.data.user} system={mine.data.system} /></Reveal>
+              ) : (
+                <Reveal delay={0.1} className="rounded-2xl border border-border/70 glass p-6">
+                  <p className="text-sm text-muted-foreground">Platform AI quota today</p>
+                  <p className="mt-1 text-3xl font-semibold">
+                    {quota ? <>{quota.generations.estimatedRemaining} <span className="text-base font-normal text-muted-foreground">AI exams left</span></> : "–"}
+                  </p>
+                  {quota && <p className="mt-2 text-xs text-muted-foreground">Resets daily at {resetClock(quota.resetsAt)}.</p>}
+                </Reveal>
+              )}
+              <Reveal delay={0.15} className="rounded-2xl border border-border/70 glass p-6">
+                <div className="flex items-center gap-3">
+                  <InfinityIcon className="h-6 w-6 text-primary" />
+                  <h3 className="font-semibold">Early members are unlimited</h3>
+                </div>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Accounts created before the free plan launched keep generating without a daily cap. Thank you for being here early.
+                </p>
+              </Reveal>
             </div>
           </div>
-        </section>
-      </main>
 
+          <div className="mt-16 grid gap-5 md:grid-cols-3">
+            {[
+              { icon: Zap, title: "Why a daily limit?", text: "AI generation runs on a shared free quota that resets every day. Per-account limits keep it available for everyone." },
+              { icon: Sparkles, title: "Failed runs are free", text: "If the AI is busy and a generation fails, it doesn't count towards your 3 for the day." },
+              { icon: InfinityIcon, title: "Practice is unlimited", text: "Taking exams, reviewing answers and writing your own questions never count." },
+            ].map((c, i) => (
+              <Reveal key={c.title} delay={i * 0.08} className="rounded-2xl border border-border/70 glass p-6">
+                <c.icon className="mb-3 h-6 w-6 text-primary" />
+                <h3 className="font-semibold">{c.title}</h3>
+                <p className="mt-2 text-sm text-muted-foreground">{c.text}</p>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </main>
       <Footer />
     </div>
   )
 }
-
-function PricingFeature({ children }: { children: React.ReactNode }) {
-  return (
-    <li className="flex items-start">
-      <div className="flex-shrink-0">
-        <Check className="h-5 w-5 text-green-500" />
-      </div>
-      <p className="ml-3 text-base">{children}</p>
-    </li>
-  )
-}
-function PricingFeatureDemotion({ children }: { children: React.ReactNode }) {
-  return (
-    <li className="flex items-start">
-      <div className="flex-shrink-0">
-        <X className="h-5 w-5 text-red-500" />
-      </div>
-      <p className="ml-3 text-base">{children}</p>
-    </li>
-  )
-}
-
-function FaqItem({ question, answer }: { question: string; answer: string }) {
-  return (
-    <div className="border-b border-border pb-6">
-      <h3 className="text-lg font-medium mb-2">{question}</h3>
-      <p className="text-muted-foreground">{answer}</p>
-    </div>
-  )
-}
-

@@ -1,17 +1,25 @@
 import type React from "react";
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Inter, Noto_Sans_Thai } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/components/auth-context";
+import { AuroraBackground } from "@/components/aurora-background";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/next";
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+// Thai study material is common; render it in a matching typeface.
+const thai = Noto_Sans_Thai({ subsets: ["thai"], variable: "--font-thai", display: "swap" });
 
 export const metadata: Metadata = {
-    title: "BrainSiftAI - AI-Powered Exam Platform",
-    description: "Create and take exams from your PDF content with AI assistance"
+    title: "BrainSiftAI – Turn any material into a smart exam",
+    description:
+        "Upload a PDF or paste your notes and BrainSiftAI writes a verified practice exam with explanations in minutes. Free for everyone.",
+};
+
+export const viewport: Viewport = {
+    themeColor: "#07070d",
 };
 
 export default function RootLayout({
@@ -20,14 +28,15 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="en" suppressHydrationWarning>
-            <body className={inter.className} suppressHydrationWarning>
+        <html lang="en" suppressHydrationWarning className={`${inter.variable} ${thai.variable}`}>
+            <body className="font-sans min-h-screen" suppressHydrationWarning>
                 <ThemeProvider
                     attribute="class"
                     defaultTheme="dark"
                     enableSystem
                     disableTransitionOnChange
                 >
+                    <AuroraBackground />
                     <AuthProvider>{children}</AuthProvider>
                     <SpeedInsights />
                     <Analytics />

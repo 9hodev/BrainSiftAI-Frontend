@@ -59,7 +59,7 @@ export default function ForgotPassword() {
         <>
             <NavbarWrapper />
             <div className="flex flex-col min-h-screen items-center">
-                <main className="flex-1 container flex items-center justify-center py-12 px-4 mt-16">
+                <main className="flex-1 container flex items-center justify-center pb-12 pt-28 px-4">
                     <Card className="w-full max-w-md">
                         <CardHeader className="space-y-1">
                             <CardTitle className="text-2xl font-bold">Forgot password</CardTitle>

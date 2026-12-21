@@ -1,12 +1,12 @@
 "use client"
 
 import Link from "next/link"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { AnimatePresence, motion } from "framer-motion"
 import { Button } from "@/components/ui/button"
 import { ModeToggle } from "@/components/mode-toggle"
-import { Menu, X, User, LogOut } from "lucide-react"
+import { Menu, X, LogOut, LayoutDashboard, Settings, Sparkles, Plus } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-
 import { useAuth } from "@/components/auth-context"
 import {
   DropdownMenu,
@@ -17,210 +17,198 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { cn } from "@/lib/utils"
+
+const LINKS = [
+  { href: "/dashboard", label: "Dashboard" },
+  { href: "/learn", label: "Study" },
+  { href: "/explore", label: "Explore" },
+  { href: "/features", label: "Features" },
+  { href: "/pricing", label: "Free plan" },
+]
+
+export function Logo({ className }: { className?: string }) {
+  return (
+    <Link href="/" className={cn("group flex items-center gap-2", className)}>
+      <span className="relative grid h-8 w-8 place-items-center rounded-xl bg-brand-gradient text-white shadow-[0_6px_20px_-6px_hsl(262_83%_60%/0.9)] transition-transform group-hover:rotate-6">
+        <Sparkles className="h-4 w-4" />
+      </span>
+      <span className="text-lg font-bold tracking-tight">
+        BrainSift<span className="text-gradient">AI</span>
+      </span>
+    </Link>
+  )
+}
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
   const pathname = usePathname()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const { user, isAuthenticated, logout } = useAuth()
 
-  const toggleMenu = () => {
-    setIsMenuOpen(!isMenuOpen)
-  }
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12)
+    onScroll()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
 
-  const isActive = (path: string) => {
-    return pathname === path
-  }
+  useEffect(() => setIsMenuOpen(false), [pathname])
+
+  const redirect = searchParams.get("redirect")
+  const authQuery = redirect ? `?redirect=${encodeURIComponent(redirect)}` : ""
 
   const handleLogout = () => {
     logout()
     router.push("/")
   }
 
-  const searchParams = useSearchParams()
-
   return (
-    <header className="border-b border-border fixed w-full z-50 bg-background/95 backdrop-blur">
-      <div className="container mx-auto max-w-6xl px-4 md:px-6">
-        <div className="flex h-16 items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Link href="/" className="flex items-center gap-2">
-              <span className="font-bold text-xl">BrainSiftAI</span>
-            </Link>
-          </div>
+    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 md:px-6">
+      <div
+        className={cn(
+          "mx-auto flex h-14 max-w-6xl items-center justify-between rounded-2xl border px-3 transition-all duration-300 md:px-4",
+          scrolled || isMenuOpen
+            ? "border-border/70 bg-background/92 backdrop-blur-xl backdrop-saturate-150 shadow-[0_10px_40px_-15px_hsl(240_40%_2%/0.8)]"
+            : "border-transparent bg-transparent"
+        )}
+      >
+        <Logo />
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-6">
-            <Link
-              href="/dashboard"
-              className={`text-sm font-medium transition-colors hover:text-primary ${isActive("/dashboard") ? "text-primary" : "text-foreground/70"}`}
-            >
-              Dashboard
-            </Link>
-            <Link
-              href="/explore"
-              className={`text-sm font-medium transition-colors hover:text-primary ${isActive("/explore") ? "text-primary" : "text-foreground/70"}`}
-            >
-              Explore
-            </Link>
-            <Link
-              href="/about"
-              className={`text-sm font-medium transition-colors hover:text-primary ${isActive("/about") ? "text-primary" : "text-foreground/70"}`}
-            >
-              About
-            </Link>
-            <Link
-              href="/pricing"
-              className={`text-sm font-medium transition-colors hover:text-primary ${isActive("/pricing") ? "text-primary" : "text-foreground/70"}`}
-            >
-              {isAuthenticated&&user?.plan=="free"?"Upgrade to Pro":isAuthenticated&&user?.plan=="pro"? "Upgrade to Enterprise" : !isAuthenticated ? "Pricing" : null}
-            </Link>
+        <nav className="hidden items-center gap-1 md:flex">
+          {LINKS.map((link) => {
+            const active = pathname === link.href
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  "relative rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                  active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="nav-active"
+                    className="absolute inset-0 -z-10 rounded-lg bg-accent"
+                    transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                  />
+                )}
+                {link.label}
+              </Link>
+            )
+          })}
+        </nav>
 
-          </nav>
-
-          <div className="hidden md:flex items-center gap-4">
-            <ModeToggle />
-
-            {isAuthenticated ? (
+        <div className="hidden items-center gap-2 md:flex">
+          <ModeToggle />
+          {isAuthenticated ? (
+            <>
+              <Button size="sm" asChild>
+                <Link href="/create-exam"><Plus /> New exam</Link>
+              </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                  <button className="rounded-full ring-2 ring-transparent transition hover:ring-primary/50">
                     <Avatar className="h-8 w-8">
                       <AvatarImage src={user?.profile?.avatar} alt={user?.name} />
-                      <AvatarFallback>{user?.name.charAt(0)}</AvatarFallback>
+                      <AvatarFallback className="bg-brand-gradient text-white">{user?.name?.charAt(0)?.toUpperCase()}</AvatarFallback>
                     </Avatar>
-                  </Button>
+                  </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                <DropdownMenuContent align="end" className="w-56 glass">
+                  <DropdownMenuLabel>
+                    <p className="font-medium">{user?.name}</p>
+                    <p className="truncate text-xs font-normal text-muted-foreground">{user?.email}</p>
+                  </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
-                    <Link href="/dashboard">Dashboard</Link>
+                    <Link href="/dashboard"><LayoutDashboard className="mr-2 h-4 w-4" />Dashboard</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link href="/settings">Settings</Link>
+                    <Link href="/settings"><Settings className="mr-2 h-4 w-4" />Settings</Link>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={handleLogout} className="text-destructive">
-                    <LogOut className="mr-2 h-4 w-4" />
-                    <span>Log out</span>
+                    <LogOut className="mr-2 h-4 w-4" />Log out
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            ) : (
-              <>
-                <Button variant="outline" asChild>
-                  <Link
-                    href={`/login${searchParams.get("redirect") ? `?redirect=${encodeURIComponent(searchParams.get("redirect")!)}` : ""}`}
-                  >
-                    Log In
-                  </Link>
-                </Button>
-                <Button asChild>
-                  <Link
-                    href={`/signup${searchParams.get("redirect") ? `?redirect=${encodeURIComponent(searchParams.get("redirect")!)}` : ""}`}
-                  >
-                    Sign Up
-                  </Link>
-                </Button>
-              </>
-            )}
-          </div>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href={`/login${authQuery}`}>Log in</Link>
+              </Button>
+              <Button size="sm" asChild>
+                <Link href={`/signup${authQuery}`}>Get started free</Link>
+              </Button>
+            </>
+          )}
+        </div>
 
-          {/* Mobile Menu Button */}
-          <div className="flex md:hidden items-center gap-4">
-            <ModeToggle />
-            <Button variant="ghost" size="icon" onClick={toggleMenu}>
-              {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </Button>
-          </div>
+        <div className="flex items-center gap-1 md:hidden">
+          <ModeToggle />
+          <Button variant="ghost" size="icon" onClick={() => setIsMenuOpen((v) => !v)} aria-label="Menu">
+            {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </Button>
         </div>
       </div>
 
-      {/* Mobile Navigation */}
-      {isMenuOpen && (
-        <div className="md:hidden border-t border-border h-screen">
-          <div className="container mx-auto max-w-6xl px-4 py-4 flex flex-col gap-4">
-            <Link
-              href="/dashboard"
-              className={`text-sm font-medium py-2 transition-colors hover:text-primary ${isActive("/dashboard") ? "text-primary" : "text-foreground/70"}`}
-              onClick={toggleMenu}
-            >
-              Dashboard
-            </Link>
-            <Link
-              href="/explore"
-              className={`text-sm font-medium py-2 transition-colors hover:text-primary ${isActive("/explore") ? "text-primary" : "text-foreground/70"}`}
-              onClick={toggleMenu}
-            >
-              Explore
-            </Link>
-            <Link
-              href="/about"
-              className={`text-sm font-medium py-2 transition-colors hover:text-primary ${isActive("/about") ? "text-primary" : "text-foreground/70"}`}
-              onClick={toggleMenu}
-            >
-              About
-            </Link>
-            <Link
-              href="/pricing"
-              className={`text-sm font-medium py-2 transition-colors hover:text-primary ${isActive("/pricing") ? "text-primary" : "text-foreground/70"}`}
-              onClick={toggleMenu}
-            >
-              Pricing
-            </Link>
-
-            {isAuthenticated ? (
-              <div className="border-t border-border pt-4 mt-2">
-                <div className="flex items-center gap-3 mb-4">
-                  <Avatar className="h-8 w-8">
-                    <AvatarImage src={user?.profile?.avatar} alt={user?.name} />
-                    <AvatarFallback>{user?.name.charAt(0)}</AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <p className="font-medium">{user?.name}</p>
-                    <p className="text-sm text-muted-foreground">{user?.email}</p>
-                  </div>
-                </div>
+      <AnimatePresence>
+        {isMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18 }}
+            className="mx-auto mt-2 max-w-6xl rounded-2xl border border-border/70 glass p-3 md:hidden"
+          >
+            <div className="flex flex-col">
+              {LINKS.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={cn(
+                    "rounded-lg px-3 py-2.5 text-sm font-medium",
+                    pathname === link.href ? "bg-accent text-foreground" : "text-muted-foreground"
+                  )}
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+            <div className="mt-3 border-t border-border/60 pt-3">
+              {isAuthenticated ? (
                 <div className="flex flex-col gap-2">
-                  <Link
-                    href="/settings"
-                    className={`rounded-md border bg-background dark:bg-input/30 dark:border-input h-9 px-4 text-sm font-medium py-2 hover:text-primary ${isActive("/settings") ? "text-primary" : "text-foreground/70"}`}
-                    onClick={toggleMenu}
-                  >
-                    Settings
-                  </Link>
-                  <Button
-                    variant="outline"
-                    className="justify-start text-destructive"
-                    onClick={() => {
-                      handleLogout()
-                      toggleMenu()
-                    }}
-                  >
-                    <LogOut className="mr-2 h-4 w-4" />
-                    Log out
+                  <div className="flex items-center gap-3 px-1 pb-1">
+                    <Avatar className="h-8 w-8">
+                      <AvatarImage src={user?.profile?.avatar} alt={user?.name} />
+                      <AvatarFallback className="bg-brand-gradient text-white">{user?.name?.charAt(0)?.toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">{user?.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
+                    </div>
+                  </div>
+                  <Button asChild><Link href="/create-exam"><Plus /> New exam</Link></Button>
+                  <Button variant="outline" asChild><Link href="/settings">Settings</Link></Button>
+                  <Button variant="ghost" className="text-destructive" onClick={handleLogout}>
+                    <LogOut /> Log out
                   </Button>
                 </div>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2 pt-2">
-                <Button variant="outline" asChild className="w-full">
-                  <Link href={`/login?redirect=${encodeURIComponent(pathname)}`} onClick={toggleMenu}>
-                    Log In
-                  </Link>
-                </Button>
-                <Button asChild className="w-full">
-                  <Link href={`/signup?redirect=${encodeURIComponent(pathname)}`} onClick={toggleMenu}>
-                    Sign Up
-                  </Link>
-                </Button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="outline" asChild><Link href={`/login?redirect=${encodeURIComponent(pathname)}`}>Log in</Link></Button>
+                  <Button asChild><Link href={`/signup?redirect=${encodeURIComponent(pathname)}`}>Sign up</Link></Button>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   )
 }
-
