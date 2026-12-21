@@ -24,6 +24,7 @@ import {
 import NavbarWrapper from "@/components/navbar-wrapper"
 import Footer from "@/components/footer"
 import { useAuth } from "@/components/auth-context"
+import { ConnectedAccounts } from "@/components/connected-accounts"
 import axiosInstance from "@/lib/axios"
 
 export default function Settings() {
@@ -168,8 +169,9 @@ export default function Settings() {
         setErrorMessage(null)
 
         try {
-            // Validate passwords
-            if (!currentPassword) {
+            // Google-only accounts have no password yet and can set one directly.
+            const needsCurrent = user?.hasPassword !== false
+            if (needsCurrent && !currentPassword) {
                 throw new Error("Current password is required")
             }
 
@@ -187,7 +189,7 @@ export default function Settings() {
                 password: newPassword,
                 email: "",
                 profileUrl: "",
-                currentPassword: currentPassword
+                currentPassword: needsCurrent ? currentPassword : null
             }
 
             await axiosInstance.patch('/api/user', payload, {
@@ -196,7 +198,8 @@ export default function Settings() {
                 }
             })
 
-            setSuccessMessage("Password changed successfully")
+            setSuccessMessage(needsCurrent ? "Password changed successfully" : "Password set. You can now also log in with your email and password.")
+            updateUser({ hasPassword: true })
             setCurrentPassword("")
             setNewPassword("")
             setConfirmPassword("")
@@ -268,9 +271,9 @@ export default function Settings() {
         <div className="flex flex-col min-h-screen">
             <NavbarWrapper />
 
-            <main className="flex-1 container mx-auto max-w-6xl px-4 md:px-6 py-8 mt-16">
+            <main className="flex-1 container mx-auto max-w-6xl px-4 md:px-6 pb-8 pt-28">
                 <div className="mb-8">
-                    <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+                    <h1 className="text-3xl font-bold tracking-tight md:text-4xl">Account <span className="text-gradient">settings</span></h1>
                     <p className="text-muted-foreground mt-1">Manage your account settings and preferences</p>
                 </div>
 
@@ -361,8 +364,12 @@ export default function Settings() {
                             <TabsContent value="security">
                                 <Card className="mb-8">
                                     <CardHeader>
-                                        <CardTitle>Change Password</CardTitle>
-                                        <CardDescription>Update your password to keep your account secure</CardDescription>
+                                        <CardTitle>{user?.hasPassword === false ? "Set a password" : "Change Password"}</CardTitle>
+                                        <CardDescription>
+                                            {user?.hasPassword === false
+                                                ? "You signed up with Google. Add a password to also log in with your email."
+                                                : "Update your password to keep your account secure"}
+                                        </CardDescription>
                                     </CardHeader>
                                     <CardContent className="space-y-6">
                                         {successMessage && (
@@ -377,7 +384,7 @@ export default function Settings() {
                                             </Alert>
                                         )}
 
-                                        <div className="space-y-2">
+                                        {user?.hasPassword !== false && <div className="space-y-2">
                                             <Label htmlFor="current-password">Current Password</Label>
                                             <div className="flex gap-2">
                                                 <Lock className="h-4 w-4 mt-3 text-muted-foreground" />
@@ -389,7 +396,7 @@ export default function Settings() {
                                                     className="flex-1"
                                                 />
                                             </div>
-                                        </div>
+                                        </div>}
 
                                         <div className="space-y-2">
                                             <Label htmlFor="new-password">New Password</Label>
@@ -425,6 +432,8 @@ export default function Settings() {
                                         </Button>
                                     </CardFooter>
                                 </Card>
+
+                                <ConnectedAccounts />
 
                                 <Card>
                                     <CardHeader>

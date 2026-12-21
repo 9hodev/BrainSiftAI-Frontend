@@ -13,7 +13,7 @@ export default function Security() {
 
       <main className="flex-1">
         {/* Hero Section */}
-        <section className="py-20 px-4 md:px-6 bg-gradient-to-b from-background to-secondary/20 mt-16">
+        <section className="px-4 pb-16 pt-36 md:px-6">
           <div className="container mx-auto max-w-6xl text-center">
             <div className="inline-block p-3 rounded-full bg-primary/10 mb-6">
               <Shield className="h-12 w-12 text-primary" />
