@@ -30,9 +30,14 @@ const LINKS = [
 export function Logo({ className }: { className?: string }) {
   return (
     <Link href="/" className={cn("group flex items-center gap-2", className)}>
-      <span className="relative grid h-8 w-8 place-items-center rounded-xl bg-brand-gradient text-white shadow-[0_6px_20px_-6px_hsl(262_83%_60%/0.9)] transition-transform group-hover:rotate-6">
-        <Sparkles className="h-4 w-4" />
-      </span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/logo.png"
+        alt=""
+        width={32}
+        height={32}
+        className="h-8 w-8 rounded-xl shadow-[0_6px_20px_-6px_hsl(262_83%_60%/0.9)] transition-transform group-hover:rotate-6"
+      />
       <span className="text-lg font-bold tracking-tight">
         BrainSift<span className="text-gradient">AI</span>
       </span>
