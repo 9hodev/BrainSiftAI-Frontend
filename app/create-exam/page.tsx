@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -18,6 +18,15 @@ import { useAuth } from "@/components/auth-context"
 import axiosInstance from "@/lib/axios"
 import toast, { Toaster } from 'react-hot-toast'
 import { Badge } from "@/components/ui/badge"
+import { Progress } from "@/components/ui/progress"
+import {
+    clearPendingJob,
+    errorMessage,
+    followGenerationJob,
+    getPendingJob,
+    startGenerationJob,
+    type GenerationJob,
+} from "@/lib/generation"
 
 export default function CreateExam() {
     const [isUploading, setIsUploading] = useState(false)
@@ -31,6 +40,8 @@ export default function CreateExam() {
     const [tags, setTags] = useState<string[]>([])
     const [tagInput, setTagInput] = useState("")
     const [questionCount, setQuestionCount] = useState<number | null>(null)
+    const [job, setJob] = useState<GenerationJob | null>(null)
+    const followAbort = useRef<AbortController | null>(null)
 
     const { isAuthenticated, isLoading, getToken, user } = useAuth()
     const router = useRouter()
@@ -42,6 +53,20 @@ export default function CreateExam() {
             router.push(`/login?redirect=${encodeURIComponent(currentPath)}`)
         }
     }, [isAuthenticated, isLoading, router])
+
+    // Stop following the job if the user leaves the page (the job keeps running).
+    useEffect(() => () => followAbort.current?.abort(), [])
+
+    // Resume a generation that was still running when the page was left or reloaded.
+    useEffect(() => {
+        if (isLoading || !isAuthenticated) return
+        const pendingId = getPendingJob()
+        if (pendingId && !followAbort.current) {
+            setIsGenerating(true)
+            followJob(pendingId, false)
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isLoading, isAuthenticated])
 
     // If still loading or not authenticated, don't render the page
     if (isLoading || !isAuthenticated) {
@@ -99,6 +124,42 @@ export default function CreateExam() {
         return Object.keys(newErrors).length === 0
     }
 
+    const toastStyle = { background: '#020817', color: '#fff' }
+
+    const followJob = async (jobId: string, isNewJob: boolean) => {
+        const controller = new AbortController()
+        followAbort.current = controller
+        try {
+            const finished = await followGenerationJob(jobId, setJob, controller.signal)
+
+            if (finished.status === 'succeeded' && finished.examId) {
+                if (isNewJob && user) {
+                    const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
+                    storedUser.creditsRemaining -= 1;
+                    localStorage.setItem('user', JSON.stringify(storedUser));
+                }
+                toast.success('Exam generated successfully!', { position: 'bottom-right', style: toastStyle });
+                router.push(`/exam-preview/${finished.examId}`);
+                return
+            }
+
+            // Failed jobs refund the credit on the server.
+            throw new Error(finished.error || 'Failed to generate exam. Your credit was refunded.')
+        } catch (error: any) {
+            if (error?.name === 'AbortError' || error?.name === 'CanceledError') return
+            if (error?.response?.status === 404) clearPendingJob() // job no longer exists
+            const message = errorMessage(error, "(Server is busy)\nFailed to generate exam. Please try again later.")
+            toast.error(message, {
+                position: 'bottom-right',
+                duration: 6000,
+                style: toastStyle,
+                iconTheme: { primary: '#ff4b4b', secondary: '#fff' },
+            });
+            setJob(null)
+            setIsGenerating(false)
+        }
+    }
+
     const handleGenerate = async () => {
         if (!validateForm()) {
             return
@@ -132,52 +193,18 @@ export default function CreateExam() {
                 formData.append('tags', JSON.stringify(tags));
             }
 
-            const response = await axiosInstance.post(`/api/exam/generate`,
-                formData,
-                {
-                    headers: {
-                        'Content-Type': 'multipart/form-data' // Important for file uploads
-                    }
-                }
-            );
-
-            // Redirect to exam preview page with the data from the response
-            if (user) {
-                const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
-                storedUser.creditsRemaining -= 1;
-                localStorage.setItem('user', JSON.stringify(storedUser));
-            }
-
-            toast.success('Exam generated successfully!', {
-                position: 'bottom-right',
-                style: {
-                    background: '#020817',
-                    color: '#fff',
-                },
-            });
-            
-            router.push(`/exam-preview/${response.data.id}`);
+            const queued = await startGenerationJob(formData)
+            setJob(queued)
+            await followJob(queued.id, true)
         } catch (error: any) {
-            // Show error toast with dark theme
-            toast.error(error.response?.data?.message || "(Server is busy)\nFailed to generate exam. Please try again later.", {
+            toast.error(errorMessage(error, "(Server is busy)\nFailed to generate exam. Please try again later."), {
                 position: 'bottom-right',
-                duration: 4000,
-                style: {
-                    background: '#020817',
-                    color: '#fff',
-                },
-                iconTheme: {
-                    primary: '#ff4b4b',
-                    secondary: '#fff',
-                },
+                duration: 6000,
+                style: toastStyle,
+                iconTheme: { primary: '#ff4b4b', secondary: '#fff' },
             });
-            // Set error message in state as well
-            setErrors(prev => ({
-                ...prev,
-                general: '(Server is busy)\nFailed to generate exam. Please try again later.'
-            }));
-        } finally {
-            setIsGenerating(false);
+            setJob(null)
+            setIsGenerating(false)
         }
     }
 
@@ -366,6 +393,23 @@ export default function CreateExam() {
                         <p>{errors.credits}</p>
                         <p className="text-sm mt-1">Please upgrade your plan to get more credits.</p>
                     </div>
+                )}
+
+                {job && isGenerating && (
+                    <Card className="mb-6">
+                        <CardContent className="pt-6 space-y-3">
+                            <div className="flex items-center justify-between text-sm">
+                                <span className="font-medium">
+                                    {job.status === 'queued' ? 'Waiting in queue…' : job.stage || 'Generating…'}
+                                </span>
+                                <span className="text-muted-foreground">{job.progress}%</span>
+                            </div>
+                            <Progress value={job.progress} />
+                            <p className="text-xs text-muted-foreground">
+                                This usually takes 2–3 minutes. You can leave this page; the exam will appear on your dashboard when it&apos;s ready.
+                            </p>
+                        </CardContent>
+                    </Card>
                 )}
 
                 <div className="flex justify-end gap-4">
