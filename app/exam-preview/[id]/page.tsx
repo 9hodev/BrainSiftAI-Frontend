@@ -17,6 +17,7 @@ import LoadingScreen from "@/components/loading-screen"
 import { useAuth } from "@/components/auth-context"
 import axiosInstance from "@/lib/axios"
 import Summary from "@/components/summary"
+import { AssignToClassroom } from "@/components/assign-to-classroom"
 
 // Use the same SummaryItem type as defined in the Summary component
 type SummaryItem = 
@@ -59,6 +60,22 @@ export default function ExamPreview({ params }: Props) {
     const [examData, setExamData] = useState<ExamData | null>(null)
     const [timer, setTimer] = useState<boolean>(true)
     const [loading, setLoading] = useState<boolean>(true)
+    const [savingPrivacy, setSavingPrivacy] = useState(false)
+    const { user } = useAuth()
+    const isOwner = Boolean(user && examData && (examData as any).userId === user.id)
+
+    const togglePrivate = async (next: boolean) => {
+        setIsPrivate(next)
+        setSavingPrivacy(true)
+        try {
+            await axiosInstance.patch(`/api/exam`, { id, visibility: !next })
+        } catch {
+            setIsPrivate(!next)
+            toast.error("Could not change who can see this exam", { position: 'bottom-right', style: { background: '#020817', color: '#fff' } })
+        } finally {
+            setSavingPrivacy(false)
+        }
+    }
 
     useEffect(() => {
         // Fetch the exam data using the ID from the URL
@@ -70,7 +87,8 @@ export default function ExamPreview({ params }: Props) {
                 const data = response.data;
                 
                 setExamData(data);
-                setIsPrivate(data.isPrivate);
+                // The API returns `visibility` (true = public).
+                setIsPrivate(data.visibility === false);
                 setTitle(data.title);
                 setTimer(data.timer_minute);
                 setLoading(false);
@@ -172,29 +190,19 @@ export default function ExamPreview({ params }: Props) {
                             </span>
                         </div>
 
-                        <div className="flex items-center justify-between">
-                            <div className="space-y-0.5">
-                                <Label htmlFor="private-exam">Private Exam</Label>
-                                <p className="text-sm text-muted-foreground">Only invited users can access this exam</p>
-                            </div>
-                            <Switch id="private-exam" checked={isPrivate} onCheckedChange={setIsPrivate} />
-                        </div>
-
-                        {isPrivate && (
-                            <div>
-                                <Label htmlFor="invite-email">Invite Users</Label>
-                                <div className="flex gap-2 mt-2">
-                                    <Input id="invite-email" placeholder="Enter email address" type="email" />
-                                    <Button onClick={() => toast.error(`This feature is under development and will be available in a future update.`, {
-                                        position: 'bottom-right',
-                                        duration: 4000,
-                                        style: {
-                                            background: '#020817',
-                                            color: '#fff',
-                                        },
-                                    })}>Invite</Button>
+                        {isOwner && (
+                            <>
+                                <div className="flex items-center justify-between">
+                                    <div className="space-y-0.5">
+                                        <Label htmlFor="private-exam">Private Exam</Label>
+                                        <p className="text-sm text-muted-foreground">Only you, and students of classrooms you assign it to, can open it</p>
+                                    </div>
+                                    <Switch id="private-exam" checked={isPrivate} disabled={savingPrivacy} onCheckedChange={togglePrivate} />
                                 </div>
-                            </div>
+                                <div className="border-t border-border/60 pt-5">
+                                    <AssignToClassroom examId={id} />
+                                </div>
+                            </>
                         )}
                     </CardContent>
                 </Card>
