@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { AnimatePresence, motion } from "framer-motion"
-import { CheckCircle2, FileText, FileUp, Loader2, Lock, Sparkles, Tag as TagIcon, Type, Wand2, X } from "lucide-react"
+import { CheckCircle2, FileText, FileUp, Loader2, Lock, ShieldCheck, Sparkles, Tag as TagIcon, Type, Wand2, X } from "lucide-react"
 import toast, { Toaster } from "react-hot-toast"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -38,6 +38,7 @@ export default function CreateExam() {
     const [dragging, setDragging] = useState(false)
     const [textContent, setTextContent] = useState("")
     const [isPrivate, setIsPrivate] = useState(false)
+    const [verify, setVerify] = useState(true)
     const [examTitle, setExamTitle] = useState("")
     const [examTimer, setExamTimer] = useState<number | null>(15)
     const [questionCount, setQuestionCount] = useState<number | null>(10)
@@ -146,6 +147,7 @@ export default function CreateExam() {
                 formData.append("contentType", "text")
             }
             formData.append("isPrivate", isPrivate.toString())
+            formData.append("verify", verify.toString())
             formData.append("title", examTitle)
             formData.append("timer", examTimer?.toString() || "")
             formData.append("number_of_question", questionCount?.toString() || "")
@@ -284,6 +286,20 @@ export default function CreateExam() {
                                 </div>
                                 <div className="flex items-center justify-between rounded-xl border border-border/60 bg-background/30 px-4 py-3">
                                     <div className="flex items-center gap-3">
+                                        <ShieldCheck className={cn("h-4 w-4", verify ? "text-emerald-400" : "text-muted-foreground")} />
+                                        <div>
+                                            <Label htmlFor="verify-answers">Double-check answers</Label>
+                                            <p className="text-xs text-muted-foreground">
+                                                {verify
+                                                    ? "A second AI pass re-answers every question and replaces wrong or ambiguous ones. Recommended."
+                                                    : "Off: saves one AI request, but wrong answer keys may slip through."}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <Switch id="verify-answers" checked={verify} onCheckedChange={setVerify} />
+                                </div>
+                                <div className="flex items-center justify-between rounded-xl border border-border/60 bg-background/30 px-4 py-3">
+                                    <div className="flex items-center gap-3">
                                         <Lock className="h-4 w-4 text-muted-foreground" />
                                         <div>
                                             <Label htmlFor="private-exam">Private exam</Label>
@@ -315,7 +331,7 @@ export default function CreateExam() {
                                         </div>
                                         <Progress value={job.progress} />
                                         <ol className="mt-4 space-y-1.5 text-xs">
-                                            {["Reading the material", "Writing questions", "Checking the answers", "Writing the study summary"].map((s) => {
+                                            {["Reading the material", "Writing questions", "Checking the answers", "Writing the study summary"].filter((s) => verify || s !== "Checking the answers").map((s) => {
                                                 const idx = STAGE_ORDER.indexOf(s)
                                                 const doneStep = stageIndex > idx
                                                 const current = STAGE_ORDER[stageIndex] === s
