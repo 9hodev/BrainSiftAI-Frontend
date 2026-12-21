@@ -5,6 +5,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/components/auth-context";
 import { AuroraBackground } from "@/components/aurora-background";
+import { ServiceStatusBanner } from "@/components/service-status-banner";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/next";
 
@@ -37,6 +38,7 @@ export default function RootLayout({
                     disableTransitionOnChange
                 >
                     <AuroraBackground />
+                    <ServiceStatusBanner />
                     <AuthProvider>{children}</AuthProvider>
                     <SpeedInsights />
                     <Analytics />
