@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils"
 const LINKS = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/learn", label: "Study" },
+  { href: "/classrooms", label: "Classes" },
   { href: "/explore", label: "Explore" },
   { href: "/features", label: "Features" },
   { href: "/pricing", label: "Free plan" },

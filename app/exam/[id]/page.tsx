@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
-import { ArrowLeft, ArrowRight, CheckCircle, GraduationCap, Timer } from "lucide-react"
+import { ArrowLeft, ArrowRight, CheckCircle, GraduationCap, Loader2, Timer } from "lucide-react"
 import NavbarWrapper from "@/components/navbar-wrapper"
 import Footer from "@/components/footer"
 import { useAuth } from "@/components/auth-context"
@@ -16,6 +16,9 @@ import { AnimatePresence, motion } from "framer-motion"
 import { cn } from "@/lib/utils"
 import { OptionTiles, ExplanationBox } from "@/components/answer-feedback"
 import { learnApi, relativeTime, type CheckResult } from "@/lib/learn"
+import { RichText } from "@/components/rich-text"
+import { CodeQuestion, ServerTestSummary, type PublicCodeSpec, type ServerTestResult } from "@/components/code-question"
+import { outputForGrading, runAll } from "@/lib/code-runner"
 import Summary from "@/components/summary"
 import LoadingScreen from "@/components/loading-screen"
 
@@ -30,16 +33,21 @@ export default function TakeExam({ params }: Props) {
     const [isSubmitted, setIsSubmitted] = useState(false)
     const [showSummary, setShowSummary] = useState(true)
     const [timer, setTimer] = useState(-1)
-    const [examData, setExamData] = useState<{ 
-        title?: string; 
-        summary?: []; 
-        questions: { 
+    const [examData, setExamData] = useState<{
+        title?: string;
+        summary?: [];
+        questions: {
             id: string;
-            questionText: string; 
-            options: string[]; 
-            correctAnswer?: number 
-        }[] 
+            questionText: string;
+            options: string[];
+            correctAnswer?: number;
+            type?: string;
+            codeSpec?: PublicCodeSpec;
+        }[]
     }>({ questions: [] });
+    // Coding questions: the learner's code per question (starts from the starter code).
+    const [codeAnswers, setCodeAnswers] = useState<Record<string, string>>({})
+    const [runningTests, setRunningTests] = useState<string | null>(null)
     const [loadingScreen,setLoadingScreen] = useState(true);
     const [showAnswerKey, setShowAnswerKey] = useState(false)
     const [isSubmitting, setIsSubmitting] = useState(false)
@@ -62,9 +70,10 @@ export default function TakeExam({ params }: Props) {
             questionId: string;
             correctAnswer: number;
             explanation?: string;
+            tests?: ServerTestResult[];
         }[];
     } | null>(null)
-    
+
     const { isAuthenticated, isLoading, getToken } = useAuth()
     const router = useRouter()
 
@@ -120,9 +129,11 @@ export default function TakeExam({ params }: Props) {
             let index = -1
             if (/^[1-8]$/.test(key)) index = Number(key) - 1
             else if (/^[a-h]$/.test(key)) index = key.charCodeAt(0) - 97
-            if (index >= 0 && index < q.options.length) {
+            const isCode = q.type === "code"
+            const answered = isCode ? codeAnswers[q.id] !== undefined : answers[q.id] !== undefined
+            if (!isCode && index >= 0 && index < q.options.length) {
                 answerRef.current(index)
-            } else if (e.key === "ArrowRight" && answers[q.id] !== undefined && currentQuestion < examData.questions.length - 1) {
+            } else if (e.key === "ArrowRight" && answered && currentQuestion < examData.questions.length - 1) {
                 setCurrentQuestion((c) => c + 1)
             } else if (e.key === "ArrowLeft" && currentQuestion > 0) {
                 setCurrentQuestion((c) => c - 1)
@@ -130,11 +141,19 @@ export default function TakeExam({ params }: Props) {
         }
         window.addEventListener("keydown", onKey)
         return () => window.removeEventListener("keydown", onKey)
-    }, [showSummary, isSubmitted, examData, currentQuestion, answers])
+    }, [showSummary, isSubmitted, examData, currentQuestion, answers, codeAnswers])
 
     if (isLoading || !isAuthenticated || !examId || !examData) {
         return null
     }
+
+    type ExamQuestion = (typeof examData.questions)[number]
+    const isCodeQ = (q: ExamQuestion) => q.type === "code" && !!q.codeSpec
+    const codeOf = (q: ExamQuestion) => codeAnswers[q.id] ?? q.codeSpec?.starterCode ?? ""
+    /** A coding question counts as answered once the learner changed the starter code. */
+    const isAnswered = (q: ExamQuestion) => isCodeQ(q)
+        ? (codeAnswers[q.id] ?? "").trim() !== "" && codeAnswers[q.id] !== (q.codeSpec?.starterCode ?? "")
+        : answers[q.id] !== undefined
 
     const handleAnswerChange = (value: string) => {
         const answerIndex = Number.parseInt(value.split("-")[1])
@@ -162,12 +181,21 @@ export default function TakeExam({ params }: Props) {
     const submitExam = async () => {
         if (!examId || isSubmitting || isSubmitted) return;
         setIsSubmitting(true);
-        
-        // Convert answers to the required format
-        const formattedAnswers = Object.entries(answers).map(([questionId, answer]) => ({
-            questionId,
-            answer
-        }));
+
+        // Multiple choice: the picked index.
+        const formattedAnswers: { questionId: string; answer?: number; code?: string; outputs?: string[] }[] =
+            Object.entries(answers).map(([questionId, answer]) => ({ questionId, answer }));
+
+        // Coding: run the code on every test input here; the server compares the outputs.
+        const codeQuestions = examData.questions.filter(isCodeQ)
+        for (let i = 0; i < codeQuestions.length; i++) {
+            const q = codeQuestions[i]
+            const code = codeOf(q)
+            setRunningTests(`Running your code on the tests (${i + 1}/${codeQuestions.length})…`)
+            const runs = code.trim() ? await runAll(q.codeSpec!.language, code, q.codeSpec!.tests.map((t) => t.input)) : []
+            formattedAnswers.push({ questionId: q.id, code, outputs: runs.map(outputForGrading) })
+        }
+        setRunningTests(null)
 
         try {
             const response = await axiosInstance.post(
@@ -177,7 +205,7 @@ export default function TakeExam({ params }: Props) {
                     answers: formattedAnswers
                 }
             );
-            
+
             setExamResult(response.data);
             setIsSubmitted(true);
         } catch (error) {
@@ -205,6 +233,17 @@ export default function TakeExam({ params }: Props) {
         }
     }
 
+    const practiceCheckCode = async (outputs: string[]) => {
+        const q = examData.questions[currentQuestion]
+        if (!q) return
+        try {
+            const result = await learnApi.checkCode(q.id, outputs)
+            setFeedback((prev) => ({ ...prev, [q.id]: result }))
+        } catch {
+            // keep the editor as it is; the learner can try again
+        }
+    }
+
     // Practice results come from the checks already made; nothing is submitted.
     const finishPractice = () => {
         const results = Object.values(feedback)
@@ -217,7 +256,7 @@ export default function TakeExam({ params }: Props) {
             correctAnswers: correct,
             totalQuestions: total,
             percentage: Math.round((correct / total) * 100),
-            solutions: results.map((r) => ({ questionId: r.questionId, correctAnswer: r.correctAnswer, explanation: r.explanation ?? undefined })),
+            solutions: results.map((r) => ({ questionId: r.questionId, correctAnswer: r.correctAnswer, explanation: r.explanation ?? undefined, tests: r.tests })),
         })
         setIsSubmitted(true)
         window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior })
@@ -253,7 +292,7 @@ export default function TakeExam({ params }: Props) {
                 percentage: examResult.percentage,
             };
         }
-        
+
         // Fallback to old method for backward compatibility
         let correctCount = 0
         examData.questions.forEach((question, index) => {
@@ -273,13 +312,14 @@ export default function TakeExam({ params }: Props) {
     const progress = ((currentQuestion + 1) / examData.questions.length) * 100
     const currentQuestionData = examData.questions[currentQuestion]
     const currentQuestionId = currentQuestionData?.id
-    const hasAnsweredCurrent = currentQuestionId ? answers[currentQuestionId] !== undefined : false
-    const allQuestionsAnswered = examData.questions.every(q => q.id && answers[q.id] !== undefined)
+    // Coding questions may be skipped (they score by tests passed); MCQ must be answered.
+    const hasAnsweredCurrent = currentQuestionData ? (isCodeQ(currentQuestionData) || isAnswered(currentQuestionData)) : false
+    const allQuestionsAnswered = examData.questions.every((q) => isCodeQ(q) || answers[q.id] !== undefined)
 
     if (loadingScreen) return <LoadingScreen/>
 
     if (isSubmitted) {
-        return (            
+        return (
             <div className="flex flex-col min-h-screen">
                 <NavbarWrapper />
 
@@ -382,25 +422,56 @@ export default function TakeExam({ params }: Props) {
                                         const solution = examResult?.solutions.find(s => s.questionId === question.id);
                                         const correctAnswer = solution?.correctAnswer ?? question.correctAnswer;
                                         const userSelected = answers[question.id];
-                                        
+
+                                        if (isCodeQ(question)) {
+                                            return (
+                                                <div key={qIndex} className="space-y-3 rounded-lg border p-4">
+                                                    <div className="flex gap-2 font-medium"><span>{qIndex + 1}.</span><RichText text={question.questionText} /></div>
+                                                    <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Your code</p>
+                                                    <RichText text={"```" + question.codeSpec!.language + "\n" + codeOf(question) + "\n```"} compact />
+                                                    {solution?.tests ? (
+                                                        <>
+                                                            <ServerTestSummary
+                                                                passed={solution.tests.filter((t) => t.passed).length}
+                                                                total={solution.tests.length}
+                                                                tests={solution.tests}
+                                                                explanation={solution.explanation ?? null}
+                                                            />
+                                                            <div className="space-y-2">
+                                                                {solution.tests.filter((t) => !t.passed && t.expected !== undefined).slice(0, 3).map((t, i) => (
+                                                                    <div key={i} className="grid gap-2 rounded-xl border border-red-400/30 p-3 text-xs sm:grid-cols-3">
+                                                                        <div><p className="mb-1 text-muted-foreground">Input</p><pre className="whitespace-pre-wrap rounded bg-black/40 p-2 font-mono">{t.input}</pre></div>
+                                                                        <div><p className="mb-1 text-muted-foreground">Expected</p><pre className="whitespace-pre-wrap rounded bg-black/40 p-2 font-mono">{t.expected}</pre></div>
+                                                                        <div><p className="mb-1 text-muted-foreground">Your output</p><pre className="whitespace-pre-wrap rounded bg-black/40 p-2 font-mono text-red-300">{t.output ?? "(no output)"}</pre></div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        </>
+                                                    ) : (
+                                                        <p className="text-sm text-muted-foreground">Not checked.</p>
+                                                    )}
+                                                </div>
+                                            )
+                                        }
+
                                         return (
                                             <div key={qIndex} className="border rounded-lg p-4">
-                                                <h3 className="font-medium mb-2">{qIndex + 1}. {question.questionText}</h3>
+                                                <div className="mb-2 flex gap-2 font-medium"><span>{qIndex + 1}.</span><RichText text={question.questionText} /></div>
                                                 <div className="space-y-2">
                                                     {question.options.map((option, oIndex) => {
                                                         const isCorrect = oIndex === correctAnswer;
                                                         const isUserSelected = userSelected === oIndex;
-                                                        
+
                                                         let bgColor = "";
                                                         if (isCorrect) {
                                                             bgColor = "bg-green-100 dark:bg-green-900/30";
                                                         } else if (isUserSelected) {
                                                             bgColor = "bg-red-100 dark:bg-red-900/30";
                                                         }
-                                                        
+
                                                         return (
-                                                            <div 
-                                                                key={oIndex} 
+                                                            <div
+                                                                key={oIndex}
                                                                 className={`flex items-center p-2 rounded-md ${bgColor}`}
                                                             >
                                                                 <div className="w-6 h-6 flex items-center justify-center mr-2">
@@ -411,8 +482,8 @@ export default function TakeExam({ params }: Props) {
                                                                         <span className="h-5 w-5 text-red-600 dark:text-red-400 font-bold">✕</span>
                                                                     )}
                                                                 </div>
-                                                                <span>
-                                                                    {option}
+                                                                <span className="flex-1">
+                                                                    <RichText text={option} compact />
                                                                     {isCorrect && " (Correct Answer)"}
                                                                     {isUserSelected && !isCorrect && " (Your Answer)"}
                                                                 </span>
@@ -439,7 +510,7 @@ export default function TakeExam({ params }: Props) {
             </div>
         )
     }
-    
+
     return (
         <div className="flex flex-col min-h-screen">
             <NavbarWrapper />
@@ -477,7 +548,7 @@ export default function TakeExam({ params }: Props) {
                                         className={cn(
                                             "h-7 w-7 rounded-lg text-xs font-medium transition-all",
                                             i === currentQuestion ? "bg-brand-gradient text-white scale-110"
-                                                : answers[q.id] !== undefined ? "bg-accent text-accent-foreground"
+                                                : isAnswered(q) ? "bg-accent text-accent-foreground"
                                                 : "border border-border/70 text-muted-foreground hover:border-primary/60"
                                         )}
                                     >
@@ -523,10 +594,28 @@ export default function TakeExam({ params }: Props) {
                                 className="space-y-6"
                             >
                                 <CardHeader>
-                                    <CardTitle className="select-none text-xl leading-snug md:text-2xl">{currentQuestionData.questionText}</CardTitle>
+                                    <CardTitle className="text-xl leading-snug md:text-2xl"><RichText text={currentQuestionData.questionText} /></CardTitle>
                                 </CardHeader>
                                 <CardContent>
-                                    {mode === "practice" ? (
+                                    {isCodeQ(currentQuestionData) ? (
+                                        <CodeQuestion
+                                            spec={currentQuestionData.codeSpec!}
+                                            code={codeOf(currentQuestionData)}
+                                            onCodeChange={(code) => setCodeAnswers((prev) => ({ ...prev, [currentQuestionData.id]: code }))}
+                                            disabled={isSubmitting}
+                                            practice={mode === "practice" ? {
+                                                onCheck: practiceCheckCode,
+                                                result: feedback[currentQuestionData.id] && feedback[currentQuestionData.id].tests
+                                                    ? {
+                                                        passed: feedback[currentQuestionData.id].passed ?? 0,
+                                                        total: feedback[currentQuestionData.id].total ?? 0,
+                                                        tests: feedback[currentQuestionData.id].tests!,
+                                                        explanation: feedback[currentQuestionData.id].explanation,
+                                                    }
+                                                    : null,
+                                            } : undefined}
+                                        />
+                                    ) : mode === "practice" ? (
                                         <>
                                             <OptionTiles
                                                 options={currentQuestionData.options}
@@ -566,15 +655,15 @@ export default function TakeExam({ params }: Props) {
                                                     )}>
                                                         {String.fromCharCode(65 + i)}
                                                     </span>
-                                                    <span className="flex-1">{option}</span>
+                                                    <span className="min-w-0 flex-1"><RichText text={option} compact /></span>
                                                 </button>
                                             )
                                         })}
                                     </div>
                                     )}
-                                    <p className="mt-4 hidden text-xs text-muted-foreground md:block">
+                                    {!isCodeQ(currentQuestionData) && <p className="mt-4 hidden text-xs text-muted-foreground md:block">
                                         Tip: press <kbd className="rounded border border-border px-1">A</kbd>–<kbd className="rounded border border-border px-1">D</kbd> to answer, <kbd className="rounded border border-border px-1">←</kbd> <kbd className="rounded border border-border px-1">→</kbd> to move.
-                                    </p>
+                                    </p>}
                                 </CardContent>
                             </motion.div>
                         </AnimatePresence>
@@ -584,12 +673,12 @@ export default function TakeExam({ params }: Props) {
                             </Button>
 
                             {currentQuestion === examData.questions.length - 1 && mode === "practice" ? (
-                                <Button onClick={finishPractice} disabled={!currentQuestionId || !feedback[currentQuestionId]}>
+                                <Button onClick={finishPractice} disabled={!currentQuestionData || (!isCodeQ(currentQuestionData) && !feedback[currentQuestionData.id])}>
                                     <CheckCircle className="mr-2 h-4 w-4" /> Finish practice
                                 </Button>
                             ) : currentQuestion === examData.questions.length - 1 ? (
                                 <Button onClick={submitExam} disabled={!allQuestionsAnswered || isSubmitting}>
-                                    <CheckCircle className="mr-2 h-4 w-4" /> Submit Exam
+                                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle className="mr-2 h-4 w-4" />} Submit Exam
                                 </Button>
                             ) : (
                                 <Button onClick={nextQuestion} disabled={!hasAnsweredCurrent}>
@@ -599,6 +688,9 @@ export default function TakeExam({ params }: Props) {
                         </CardFooter>
                     </Card>
                 }
+                {runningTests && (
+                    <div className="mt-4 flex items-center justify-center gap-2 text-sm text-primary"><Loader2 className="h-4 w-4 animate-spin" /> {runningTests}</div>
+                )}
                 {!allQuestionsAnswered && !showSummary && mode === "exam" && (
                     <div className="mt-4 text-sm text-muted-foreground text-center">Answer all questions to submit the exam</div>
                 )}
