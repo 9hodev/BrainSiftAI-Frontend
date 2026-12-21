@@ -3,6 +3,7 @@
 import { motion } from "framer-motion"
 import { CheckCircle2, Lightbulb, XCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { RichText } from "@/components/rich-text"
 
 /**
  * Option tiles that can show instant feedback: the picked option, the correct
@@ -52,7 +53,7 @@ export function OptionTiles({
                         )}>
                             {String.fromCharCode(65 + i)}
                         </span>
-                        <span className="flex-1">{option}</span>
+                        <span className="min-w-0 flex-1"><RichText text={option} compact /></span>
                         {isRight && <CheckCircle2 className="h-5 w-5 text-emerald-400" />}
                         {isWrongPick && <XCircle className="h-5 w-5 text-red-400" />}
                     </motion.button>
