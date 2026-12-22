@@ -421,6 +421,9 @@ export default function Home() {
                   <li key={t} className="flex items-center gap-2"><Bot className="h-4 w-4 text-primary" /> {t}</li>
                 ))}
               </ul>
+              <Button asChild className="group mt-7">
+                <Link href="/connect">Connect your assistant <ArrowRight className="transition-transform group-hover:translate-x-1" /></Link>
+              </Button>
             </Reveal>
             <Reveal delay={0.1} className="overflow-hidden rounded-2xl border border-border/70 bg-[#0b0b14] font-mono text-[13px] shadow-2xl">
               <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-3">

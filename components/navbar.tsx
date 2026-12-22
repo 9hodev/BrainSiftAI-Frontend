@@ -5,7 +5,7 @@ import { useEffect, useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import { Button } from "@/components/ui/button"
 import { ModeToggle } from "@/components/mode-toggle"
-import { Menu, X, LogOut, LayoutDashboard, Settings, Sparkles, Plus } from "lucide-react"
+import { Menu, X, LogOut, LayoutDashboard, Settings, Sparkles, Plus, Plug } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useAuth } from "@/components/auth-context"
 import {
@@ -148,6 +148,9 @@ export default function Navbar() {
                   <DropdownMenuItem asChild>
                     <Link href="/settings"><Settings className="mr-2 h-4 w-4" />Settings</Link>
                   </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/connect"><Plug className="mr-2 h-4 w-4" />Connect AI (MCP)</Link>
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={handleLogout} className="text-destructive">
                     <LogOut className="mr-2 h-4 w-4" />Log out
@@ -213,6 +216,7 @@ export default function Navbar() {
                   </div>
                   <Button asChild><Link href="/create-exam"><Plus /> New exam</Link></Button>
                   <Button variant="outline" asChild><Link href="/settings">Settings</Link></Button>
+                  <Button variant="outline" asChild><Link href="/connect">Connect AI (MCP)</Link></Button>
                   <Button variant="ghost" className="text-destructive" onClick={handleLogout}>
                     <LogOut /> Log out
                   </Button>
