@@ -16,7 +16,8 @@ const FENCE = /```([\w+#-]*)[ \t]*\n?([\s\S]*?)```/g
 
 function Inline({ text }: { text: string }) {
     // `code` and **bold**; code wins so ** inside code stays literal.
-    const parts = text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g)
+    // A line starting with #'s is a heading (AI-written tasks use them).
+    const parts = text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|^#{1,6} [^\n]+$)/gm)
     return (
         <>
             {parts.map((part, i) =>
@@ -24,6 +25,8 @@ function Inline({ text }: { text: string }) {
                     <code key={i} className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.9em] text-accent-foreground">{part.slice(1, -1)}</code>
                 ) : part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
                     <strong key={i} className="font-semibold">{part.slice(2, -2)}</strong>
+                ) : /^#{1,6} [^\n]+$/.test(part) ? (
+                    <strong key={i} className="text-[1.1em] font-semibold"><Inline text={part.replace(/^#+ /, "")} /></strong>
                 ) : (
                     <Fragment key={i}>{part}</Fragment>
                 )

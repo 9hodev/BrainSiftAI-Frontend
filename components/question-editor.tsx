@@ -19,6 +19,21 @@ const CodeMirror = dynamic(() => import("@uiw/react-codemirror"), { ssr: false }
 
 type Test = { input: string; expected: string; hidden: boolean }
 
+/** An existing question to edit, as returned by the owner's full view. */
+export type EditableQuestion = {
+    id?: string
+    type?: string
+    questionText: string
+    options: string[]
+    correctAnswer?: number
+    explanation?: string | null
+    topic?: string | null
+    codeSpec?: { language: CodeLanguage; starterCode: string; tests: { input: string; expected?: string; hidden: boolean }[]; solution?: string; unverified?: boolean }
+}
+
+/** What has to stay unchanged for outputs filled from the solution to still hold. */
+const runKey = (language: string, solution: string, tests: Test[]) => JSON.stringify([language, solution, tests.map((t) => [t.input, t.expected])])
+
 const STARTER: Record<CodeLanguage, string> = {
     python: "n = int(input())\n# your code here\nprint(n)\n",
     javascript: "const n = Number(input())\n// your code here\nconsole.log(n)\n",
@@ -33,22 +48,29 @@ function Editor({ value, onChange, language, height = "180px" }: { value: string
     )
 }
 
-/** Add a multiple-choice or coding question to an exam the user owns. */
-export function QuestionEditorDialog({ examId, open, onOpenChange, onSaved }: {
-    examId: string; open: boolean; onOpenChange: (v: boolean) => void; onSaved: () => void
+/**
+ * Add a multiple-choice or coding question to an exam the user owns, or edit
+ * one when `question` is given (mount with a key per question).
+ */
+export function QuestionEditorDialog({ examId, question, open, onOpenChange, onSaved }: {
+    examId: string; question?: EditableQuestion; open: boolean; onOpenChange: (v: boolean) => void; onSaved: () => void
 }) {
-    const [type, setType] = useState<"mcq" | "code">("mcq")
-    const [text, setText] = useState("")
-    const [explanation, setExplanation] = useState("")
-    const [topic, setTopic] = useState("")
+    const spec = question?.codeSpec
+    const [type, setType] = useState<"mcq" | "code">(question?.type === "code" ? "code" : "mcq")
+    const [text, setText] = useState(question?.questionText ?? "")
+    const [explanation, setExplanation] = useState(question?.explanation ?? "")
+    const [topic, setTopic] = useState(question?.topic ?? "")
     // multiple choice
-    const [options, setOptions] = useState(["", "", "", ""])
-    const [correct, setCorrect] = useState(0)
+    const [options, setOptions] = useState(question && question.type !== "code" ? question.options : ["", "", "", ""])
+    const [correct, setCorrect] = useState(question?.correctAnswer ?? 0)
     // coding
-    const [language, setLanguage] = useState<CodeLanguage>("python")
-    const [starter, setStarter] = useState(STARTER.python)
-    const [solution, setSolution] = useState("")
-    const [tests, setTests] = useState<Test[]>([{ input: "", expected: "", hidden: false }, { input: "", expected: "", hidden: true }])
+    const [language, setLanguage] = useState<CodeLanguage>(spec?.language ?? "python")
+    const [starter, setStarter] = useState(spec?.starterCode ?? STARTER.python)
+    const [solution, setSolution] = useState(spec?.solution ?? "")
+    const [tests, setTests] = useState<Test[]>(spec
+        ? spec.tests.map((t) => ({ input: t.input, expected: t.expected ?? "", hidden: t.hidden }))
+        : [{ input: "", expected: "", hidden: false }, { input: "", expected: "", hidden: true }])
+    const [filledKey, setFilledKey] = useState<string | null>(null)
     const [filling, setFilling] = useState(false)
     const [fillError, setFillError] = useState<string | null>(null)
 
@@ -74,7 +96,9 @@ export function QuestionEditorDialog({ examId, open, onOpenChange, onSaved }: {
         if (failed >= 0) {
             setFillError(`Your solution failed on test ${failed + 1}: ${runs[failed].error}`)
         } else {
-            setTests((prev) => prev.map((t, i) => ({ ...t, expected: outputForGrading(runs[i]).replace(/\s+$/, "") })))
+            const filled = tests.map((t, i) => ({ ...t, expected: outputForGrading(runs[i]).replace(/\s+$/, "") }))
+            setTests(filled)
+            setFilledKey(runKey(language, solution, filled))
         }
         setFilling(false)
     }
@@ -83,12 +107,20 @@ export function QuestionEditorDialog({ examId, open, onOpenChange, onSaved }: {
         setSaving(true)
         setError(null)
         try {
-            const base = { examId, questionText: text, explanation: explanation || null, topic: topic || null }
-            const body = type === "mcq"
-                ? { ...base, type, options: options.map((o) => o.trim()).filter(Boolean), correctAnswer: correct }
-                : { ...base, type, codeSpec: { language, starterCode: starter, tests } }
-            await axiosInstance.post("/api/exam/question", body)
-            reset()
+            const base = { questionText: text, explanation: explanation || null, topic: topic || null }
+            // Empty options are dropped, so the correct index is counted among the kept ones.
+            const kept = options.map((o, i) => ({ text: o.trim(), i })).filter((o) => o.text)
+            // AI tasks stay "not checked" until their outputs come from the solution.
+            const unverified = Boolean(spec?.unverified && solution.trim() && filledKey !== runKey(language, solution, tests))
+            const fields = type === "mcq"
+                ? { ...base, options: kept.map((o) => o.text), correctAnswer: kept.findIndex((o) => o.i === correct) }
+                : { ...base, codeSpec: { language, starterCode: starter, tests, ...(solution.trim() ? { solution } : {}), ...(unverified ? { unverified } : {}) } }
+            if (question) {
+                await axiosInstance.patch("/api/exam/question", { id: question.id, ...fields })
+            } else {
+                await axiosInstance.post("/api/exam/question", { examId, type, ...fields })
+                reset()
+            }
             onOpenChange(false)
             onSaved()
         } catch (err: any) {
@@ -107,11 +139,12 @@ export function QuestionEditorDialog({ examId, open, onOpenChange, onSaved }: {
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="glass max-h-[90vh] max-w-3xl overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>Add a question</DialogTitle>
+                    <DialogTitle>{question ? "Edit question" : "Add a question"}</DialogTitle>
                     <DialogDescription>Use ```python fenced blocks``` in the text to show code.</DialogDescription>
                 </DialogHeader>
 
-                <div className="inline-flex w-fit rounded-xl border border-border/70 bg-background/40 p-1">
+                {/* The type of an existing question cannot change. */}
+                <div className={cn("w-fit rounded-xl border border-border/70 bg-background/40 p-1", question ? "hidden" : "inline-flex")}>
                     {([["mcq", CircleDot, "Multiple choice"], ["code", Code2, "Coding"]] as const).map(([value, Icon, label]) => (
                         <button key={value} type="button" onClick={() => setType(value)}
                             className={cn("flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium", type === value ? "bg-accent text-foreground" : "text-muted-foreground")}>
@@ -176,7 +209,7 @@ export function QuestionEditorDialog({ examId, open, onOpenChange, onSaved }: {
                         </div>
 
                         <div className="space-y-2 rounded-xl border border-dashed border-border p-3">
-                            <Label className="flex items-center gap-1.5"><Wand2 className="h-4 w-4 text-primary" /> Reference solution <span className="font-normal text-muted-foreground">(optional, not saved)</span></Label>
+                            <Label className="flex items-center gap-1.5"><Wand2 className="h-4 w-4 text-primary" /> Reference solution <span className="font-normal text-muted-foreground">(optional, only you can see it)</span></Label>
                             <p className="text-xs text-muted-foreground">Write a correct solution, then fill every expected output by running it on the inputs above.</p>
                             <Editor value={solution} onChange={setSolution} language={language} height="140px" />
                             <Button type="button" size="sm" variant="outline" onClick={fillExpected} disabled={filling || !solution.trim()}>
@@ -200,7 +233,7 @@ export function QuestionEditorDialog({ examId, open, onOpenChange, onSaved }: {
 
                 {error && <p className="text-sm text-destructive">{error}</p>}
                 <Button size="lg" onClick={save} disabled={!canSave || saving}>
-                    {saving ? <Loader2 className="animate-spin" /> : "Add question"}
+                    {saving ? <Loader2 className="animate-spin" /> : question ? "Save changes" : "Add question"}
                 </Button>
             </DialogContent>
         </Dialog>
