@@ -15,6 +15,7 @@ import axiosInstance from "@/lib/axios"
 import { AnimatePresence, motion } from "framer-motion"
 import { cn } from "@/lib/utils"
 import { OptionTiles, ExplanationBox } from "@/components/answer-feedback"
+import { ReportQuestionButton } from "@/components/exam-owner-tools"
 import { learnApi, relativeTime, type CheckResult } from "@/lib/learn"
 import { RichText } from "@/components/rich-text"
 import { CodeQuestion, ServerTestSummary, type PublicCodeSpec, type ServerTestResult } from "@/components/code-question"
@@ -427,6 +428,7 @@ export default function TakeExam({ params }: Props) {
                                             return (
                                                 <div key={qIndex} className="space-y-3 rounded-lg border p-4">
                                                     <div className="flex gap-2 font-medium"><span>{qIndex + 1}.</span><RichText text={question.questionText} /></div>
+                                                    {question.id && <ReportQuestionButton questionId={question.id} />}
                                                     <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Your code</p>
                                                     <RichText text={"```" + question.codeSpec!.language + "\n" + codeOf(question) + "\n```"} compact />
                                                     {solution?.tests ? (
@@ -457,6 +459,7 @@ export default function TakeExam({ params }: Props) {
                                         return (
                                             <div key={qIndex} className="border rounded-lg p-4">
                                                 <div className="mb-2 flex gap-2 font-medium"><span>{qIndex + 1}.</span><RichText text={question.questionText} /></div>
+                                                {question.id && <ReportQuestionButton questionId={question.id} className="mb-2" />}
                                                 <div className="space-y-2">
                                                     {question.options.map((option, oIndex) => {
                                                         const isCorrect = oIndex === correctAnswer;
@@ -628,7 +631,7 @@ export default function TakeExam({ params }: Props) {
                                                 <ExplanationBox
                                                     isCorrect={feedback[currentQuestionId].isCorrect}
                                                     explanation={feedback[currentQuestionId].explanation}
-                                                    footer={<>Added to your review queue · next review {relativeTime(feedback[currentQuestionId].nextReviewAt)}</>}
+                                                    footer={<span className="flex flex-wrap items-center gap-3">Added to your review queue · next review {relativeTime(feedback[currentQuestionId].nextReviewAt)} <ReportQuestionButton questionId={currentQuestionId} /></span>}
                                                 />
                                             )}
                                         </>

@@ -18,15 +18,25 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { cn } from "@/lib/utils"
+import { StreakBadge } from "@/components/streak"
 
-const LINKS = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/learn", label: "Study" },
-  { href: "/classrooms", label: "Classes" },
+const PUBLIC_LINKS = [
   { href: "/explore", label: "Explore" },
   { href: "/features", label: "Features" },
   { href: "/pricing", label: "Free plan" },
 ]
+
+const APP_LINKS = [
+  { href: "/today", label: "Today" },
+  { href: "/dashboard", label: "Exams" },
+  { href: "/learn", label: "Review" },
+  { href: "/flashcards", label: "Flashcards" },
+  { href: "/english", label: "English" },
+  { href: "/classrooms", label: "Classes" },
+  { href: "/explore", label: "Explore" },
+]
+
+const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`)
 
 export function Logo({ className }: { className?: string }) {
   return (
@@ -53,6 +63,7 @@ export default function Navbar() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { user, isAuthenticated, logout } = useAuth()
+  const LINKS = isAuthenticated ? APP_LINKS : PUBLIC_LINKS
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12)
@@ -83,9 +94,9 @@ export default function Navbar() {
       >
         <Logo />
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-0.5 lg:flex">
           {LINKS.map((link) => {
-            const active = pathname === link.href
+            const active = isActive(pathname, link.href)
             return (
               <Link
                 key={link.href}
@@ -108,10 +119,11 @@ export default function Navbar() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2 lg:flex">
           <ModeToggle />
           {isAuthenticated ? (
             <>
+              <StreakBadge />
               <Button size="sm" asChild>
                 <Link href="/create-exam"><Plus /> New exam</Link>
               </Button>
@@ -155,7 +167,7 @@ export default function Navbar() {
           )}
         </div>
 
-        <div className="flex items-center gap-1 md:hidden">
+        <div className="flex items-center gap-1 lg:hidden">
           <ModeToggle />
           <Button variant="ghost" size="icon" onClick={() => setIsMenuOpen((v) => !v)} aria-label="Menu">
             {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -170,7 +182,7 @@ export default function Navbar() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.18 }}
-            className="mx-auto mt-2 max-w-6xl rounded-2xl border border-border/70 glass p-3 md:hidden"
+            className="mx-auto mt-2 max-w-6xl rounded-2xl border border-border/70 glass p-3 lg:hidden"
           >
             <div className="flex flex-col">
               {LINKS.map((link) => (
@@ -179,7 +191,7 @@ export default function Navbar() {
                   href={link.href}
                   className={cn(
                     "rounded-lg px-3 py-2.5 text-sm font-medium",
-                    pathname === link.href ? "bg-accent text-foreground" : "text-muted-foreground"
+                    isActive(pathname, link.href) ? "bg-accent text-foreground" : "text-muted-foreground"
                   )}
                 >
                   {link.label}

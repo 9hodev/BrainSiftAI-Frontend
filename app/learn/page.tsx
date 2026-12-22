@@ -13,6 +13,7 @@ import { ExplanationBox, OptionTiles } from "@/components/answer-feedback"
 import { useAuth } from "@/components/auth-context"
 import { learnApi, relativeTime, type CheckResult, type LearningOverview, type Mistake, type ReviewItem } from "@/lib/learn"
 import { cn } from "@/lib/utils"
+import { apiError, cardsApi } from "@/lib/study"
 
 const LEVELS = [
   { key: "learning", label: "Learning", color: "bg-amber-400" },
@@ -293,6 +294,11 @@ export default function StudyHub() {
                 <Reveal delay={0.08} className="rounded-3xl border border-border/70 glass p-6">
                   <h3 className="flex items-center gap-2 font-semibold"><BookMarked className="h-5 w-5 text-primary" /> Mistake notebook</h3>
                   <p className="mt-1 text-sm text-muted-foreground">Questions you last got wrong. They&apos;re already in your review queue.</p>
+                  {mistakes.length > 0 && (
+                    <Button size="sm" variant="outline" className="mt-3" onClick={async () => {
+                      try { const deck = await cardsApi.fromMistakes(); router.push(`/flashcards/${deck.id}`) } catch (e) { alert(apiError(e)) }
+                    }}>Make flashcards from my mistakes</Button>
+                  )}
                   <div className="mt-5 max-h-[420px] space-y-2 overflow-y-auto pr-1">
                     {mistakes.length === 0 ? (
                       <p className="text-sm text-muted-foreground">No mistakes to show. Nice!</p>
