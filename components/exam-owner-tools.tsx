@@ -106,7 +106,7 @@ export function ExamReports({ examId }: { examId: string }) {
                     </div>
                 ))}
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">Fix a question by deleting it and adding a corrected one below, then mark the report fixed.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Use the pencil on the question below to fix it, then mark the report fixed.</p>
         </div>
     )
 }
