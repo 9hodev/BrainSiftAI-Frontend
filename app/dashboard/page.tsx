@@ -302,9 +302,14 @@ export default function Dashboard() {
                         <p className="text-sm text-muted-foreground">Welcome back{user?.name ? `, ${user.name}` : ""} 👋</p>
                         <h1 className="mt-1 text-3xl font-bold tracking-tight md:text-4xl">Your <span className="text-gradient">dashboard</span></h1>
                     </div>
-                    <Button asChild size="lg">
-                        <Link href="/create-exam"><Sparkles /> New AI exam</Link>
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <Button asChild size="lg" variant="outline">
+                            <Link href="/mock-exam">Mock exam builder</Link>
+                        </Button>
+                        <Button asChild size="lg">
+                            <Link href="/create-exam"><Sparkles /> New AI exam</Link>
+                        </Button>
+                    </div>
                 </div>
 
                 <div className="grid gap-6 lg:grid-cols-[1fr_340px] mb-8">

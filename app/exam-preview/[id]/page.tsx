@@ -20,6 +20,7 @@ import Summary from "@/components/summary"
 import { AssignToClassroom } from "@/components/assign-to-classroom"
 import { RichText } from "@/components/rich-text"
 import { QuestionEditorDialog } from "@/components/question-editor"
+import { ExamReports, VerifyCodeQuestions } from "@/components/exam-owner-tools"
 
 // Use the same SummaryItem type as defined in the Summary component
 type SummaryItem =
@@ -42,7 +43,7 @@ type PreviewQuestion = {
     type?: string;
     topic?: string | null;
     explanation?: string | null;
-    codeSpec?: { language: string; starterCode: string; tests: { input: string; expected?: string; hidden: boolean }[] };
+    codeSpec?: { language: "javascript" | "python"; starterCode: string; tests: { input: string; expected?: string; hidden: boolean }[]; solution?: string; unverified?: boolean };
 }
 
 type ExamData = {
@@ -260,6 +261,8 @@ export default function ExamPreview({ params }: Props) {
                                     <Button size="sm" onClick={() => setEditorOpen(true)}><Plus /> Add question</Button>
                                 </div>
                             )}
+                            {isOwner && <ExamReports examId={id} />}
+                            {isOwner && <VerifyCodeQuestions questions={questions} onDone={loadFull} />}
                             {questions.map((q, index) => (
                                 <Card key={q.id ?? index}>
                                     <CardHeader className="pb-2">
@@ -294,6 +297,12 @@ export default function ExamPreview({ params }: Props) {
                                                         </div>
                                                     ))}
                                                 </div>
+                                                {q.codeSpec.solution && (
+                                                    <details className="rounded-xl border border-border/60 p-3 text-sm">
+                                                        <summary className="cursor-pointer text-muted-foreground">Reference solution (only you see this){q.codeSpec.unverified ? " · not verified yet" : ""}</summary>
+                                                        <div className="mt-2"><RichText text={"```" + q.codeSpec.language + "\n" + q.codeSpec.solution + "\n```"} compact /></div>
+                                                    </details>
+                                                )}
                                             </div>
                                         ) : (
                                             <div className="space-y-2">
