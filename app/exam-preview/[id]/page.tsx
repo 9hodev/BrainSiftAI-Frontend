@@ -9,7 +9,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
-import { Copy, Share2, Check, Clock, Code2, EyeOff, Plus, Trash2 } from "lucide-react"
+import { Copy, Share2, Check, Clock, Code2, EyeOff, Pencil, Plus, Trash2 } from "lucide-react"
 import NavbarWrapper from "@/components/navbar-wrapper"
 import Footer from "@/components/footer"
 import toast, { Toaster } from "react-hot-toast"
@@ -79,6 +79,7 @@ export default function ExamPreview({ params }: Props) {
     const isOwner = Boolean(user && examData && (examData as any).userId === user.id)
 
     const [editorOpen, setEditorOpen] = useState(false)
+    const [editing, setEditing] = useState<PreviewQuestion | null>(null)
     const [fullQuestions, setFullQuestions] = useState<PreviewQuestion[] | null>(null)
 
     // Owners get the full exam (answer keys, hidden tests); others see the public view.
@@ -273,9 +274,17 @@ export default function ExamPreview({ params }: Props) {
                                                 {q.topic && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">{q.topic}</span>}
                                             </CardTitle>
                                             {isOwner && q.id && (
-                                                <Button variant="ghost" size="icon" aria-label="Delete question" onClick={() => deleteQuestion(q.id!)}>
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
+                                                <div className="flex">
+                                                    {/* Editing needs the owner's full view, or hidden outputs would be lost. */}
+                                                    {fullQuestions && (
+                                                        <Button variant="ghost" size="icon" aria-label="Edit question" onClick={() => setEditing(q)}>
+                                                            <Pencil className="h-4 w-4" />
+                                                        </Button>
+                                                    )}
+                                                    <Button variant="ghost" size="icon" aria-label="Delete question" onClick={() => deleteQuestion(q.id!)}>
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </Button>
+                                                </div>
                                             )}
                                         </div>
                                     </CardHeader>
@@ -324,6 +333,7 @@ export default function ExamPreview({ params }: Props) {
                             ))}
                         </div>
                         {isOwner && <QuestionEditorDialog examId={id} open={editorOpen} onOpenChange={setEditorOpen} onSaved={loadFull} />}
+                        {isOwner && editing && <QuestionEditorDialog key={editing.id} examId={id} question={editing} open onOpenChange={(v) => !v && setEditing(null)} onSaved={loadFull} />}
                     </TabsContent>
 
                     <TabsContent value="summary">
