@@ -25,6 +25,7 @@ import NavbarWrapper from "@/components/navbar-wrapper"
 import Footer from "@/components/footer"
 import { useAuth } from "@/components/auth-context"
 import { ConnectedAccounts } from "@/components/connected-accounts"
+import { StudySettings } from "@/components/study-settings"
 import axiosInstance from "@/lib/axios"
 
 export default function Settings() {
@@ -305,7 +306,7 @@ export default function Settings() {
                             <TabsList className="mb-6 flex flex-wrap h-max justify-center">
                                 <TabsTrigger value="account">Account</TabsTrigger>
                                 <TabsTrigger value="security">Security</TabsTrigger>
-                                <TabsTrigger value="notifications">Notifications</TabsTrigger>
+                                <TabsTrigger value="notifications">Study & notifications</TabsTrigger>
                             </TabsList>
 
                             {/* Account Settings */}
@@ -474,7 +475,8 @@ export default function Settings() {
                             </TabsContent>
 
                             {/* Notification Settings */}
-                            <TabsContent value="notifications">
+                            <TabsContent value="notifications" className="space-y-6">
+                                <StudySettings />
                                 <Card>
                                     <CardHeader>
                                         <CardTitle>Notification Preferences</CardTitle>

@@ -30,7 +30,7 @@ import {
 } from "@/lib/generation"
 
 const toastStyle = { background: "hsl(240 24% 9%)", color: "#fff", border: "1px solid hsl(240 14% 18%)" }
-const STAGE_ORDER = ["Waiting in queue", "Reading the material", "Writing questions", "Checking the answers", "Filling in missing questions", "Writing the study summary", "Saving the exam", "Done"]
+const STAGE_ORDER = ["Waiting in queue", "Reading the material", "Writing questions", "Writing coding tasks", "Checking the answers", "Filling in missing questions", "Writing the study summary", "Saving the exam", "Done"]
 
 export default function CreateExam() {
     const [mode, setMode] = useState<"upload" | "text">("upload")
@@ -39,6 +39,8 @@ export default function CreateExam() {
     const [textContent, setTextContent] = useState("")
     const [isPrivate, setIsPrivate] = useState(false)
     const [verify, setVerify] = useState(true)
+    const [questionType, setQuestionType] = useState<"mcq" | "mixed" | "code">("mcq")
+    const [codeLanguage, setCodeLanguage] = useState<"python" | "javascript">("python")
     const [examTitle, setExamTitle] = useState("")
     const [examTimer, setExamTimer] = useState<number | null>(15)
     const [questionCount, setQuestionCount] = useState<number | null>(10)
@@ -148,6 +150,8 @@ export default function CreateExam() {
             }
             formData.append("isPrivate", isPrivate.toString())
             formData.append("verify", verify.toString())
+            formData.append("question_type", questionType)
+            formData.append("code_language", codeLanguage)
             formData.append("title", examTitle)
             formData.append("timer", examTimer?.toString() || "")
             formData.append("number_of_question", questionCount?.toString() || "")
@@ -284,6 +288,23 @@ export default function CreateExam() {
                                             onChange={(e) => setTagInput(e.target.value)} onKeyDown={addTag} />
                                     </div>
                                 </div>
+                                <div className="space-y-2 rounded-xl border border-border/60 bg-background/30 px-4 py-3">
+                                    <Label>Question type</Label>
+                                    <div className="flex flex-wrap gap-1">
+                                        {([["mcq", "Multiple choice"], ["mixed", "Mixed (~30% coding)"], ["code", "Coding only"]] as const).map(([v, l]) => (
+                                            <button key={v} type="button" onClick={() => setQuestionType(v)} className={cn("rounded-lg px-3 py-1.5 text-sm font-medium transition", questionType === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>
+                                        ))}
+                                    </div>
+                                    {questionType !== "mcq" && (
+                                        <div className="flex flex-wrap items-center gap-2 pt-1 text-sm">
+                                            <span className="text-muted-foreground">Language</span>
+                                            {(["python", "javascript"] as const).map((l) => (
+                                                <button key={l} type="button" onClick={() => setCodeLanguage(l)} className={cn("rounded-lg border px-2.5 py-1 text-xs", codeLanguage === l ? "border-primary text-foreground" : "border-border/60 text-muted-foreground")}>{l === "python" ? "Python" : "JavaScript"}</button>
+                                            ))}
+                                            <p className="w-full text-xs text-muted-foreground">Up to 10 coding tasks. The AI also writes a reference solution; open the exam preview once to check its tests in your browser before sharing.</p>
+                                        </div>
+                                    )}
+                                </div>
                                 <div className="flex items-center justify-between rounded-xl border border-border/60 bg-background/30 px-4 py-3">
                                     <div className="flex items-center gap-3">
                                         <ShieldCheck className={cn("h-4 w-4", verify ? "text-emerald-400" : "text-muted-foreground")} />
@@ -331,7 +352,10 @@ export default function CreateExam() {
                                         </div>
                                         <Progress value={job.progress} />
                                         <ol className="mt-4 space-y-1.5 text-xs">
-                                            {["Reading the material", "Writing questions", "Checking the answers", "Writing the study summary"].filter((s) => verify || s !== "Checking the answers").map((s) => {
+                                            {["Reading the material", "Writing questions", "Writing coding tasks", "Checking the answers", "Writing the study summary"]
+                                                .filter((s) => (verify && questionType !== "code") || s !== "Checking the answers")
+                                                .filter((s) => (questionType !== "mcq" || s !== "Writing coding tasks") && (questionType !== "code" || s !== "Writing questions"))
+                                                .map((s) => {
                                                 const idx = STAGE_ORDER.indexOf(s)
                                                 const doneStep = stageIndex > idx
                                                 const current = STAGE_ORDER[stageIndex] === s
@@ -343,7 +367,7 @@ export default function CreateExam() {
                                                 )
                                             })}
                                         </ol>
-                                        <p className="mt-4 text-xs text-muted-foreground">Usually 2–3 minutes. You can leave this page; the exam will be on your dashboard.</p>
+                                        <p className="mt-4 text-xs text-muted-foreground">Usually 2–3 minutes{questionType !== "mcq" ? " (coding tasks can take up to 5)" : ""}. You can leave this page; the exam will be on your dashboard.</p>
                                     </motion.div>
                                 ) : (
                                     <motion.div key="cta" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-3">
