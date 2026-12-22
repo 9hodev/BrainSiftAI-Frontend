@@ -314,7 +314,7 @@ export default function Home() {
           <div className="flex w-max animate-marquee gap-8 [animation-direction:reverse] [animation-duration:55s]">
             {[...HIGHLIGHTS, ...HIGHLIGHTS].map((h, i) => (
               <span key={i} className="flex items-center gap-8 whitespace-nowrap text-2xl font-bold tracking-tight text-foreground/70">
-                {h} <Sparkles className="h-4 w-4 text-primary" />
+                {h}
               </span>
             ))}
           </div>
