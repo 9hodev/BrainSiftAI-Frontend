@@ -9,6 +9,7 @@ const COLUMNS = [
       { href: "/pricing", label: "Free plan" },
       { href: "/explore", label: "Explore exams" },
       { href: "/create-exam", label: "Create an exam" },
+      { href: "/connect", label: "Connect AI (MCP)" },
     ],
   },
   {
