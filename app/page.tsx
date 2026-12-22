@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { AnimatePresence, animate, motion, useInView, useMotionValue, useSpring, useTransform } from "framer-motion"
 import {
-  ArrowRight, Bot, BrainCircuit, CheckCircle2, FileText, Globe2, Infinity as InfinityIcon,
-  Layers, Lightbulb, ShieldCheck, Sparkles, Timer, Upload, Wand2, Zap,
+  ArrowRight, Bot, BrainCircuit, CheckCircle2, FileText, Flag, Globe2, Infinity as InfinityIcon,
+  Lightbulb, PenLine, Repeat, School, ShieldCheck, Sparkles, Target, Trophy, Upload, Wand2, Zap,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import NavbarWrapper from "@/components/navbar-wrapper"
@@ -16,6 +16,8 @@ import { useAuth } from "@/components/auth-context"
 import { useSystemQuota } from "@/lib/quota"
 import axiosInstance from "@/lib/axios"
 import { cn } from "@/lib/utils"
+import { FeatureShowcase } from "@/components/landing/showcase"
+import { RotatingWords, ScrollProgress, ScrollRevealText, SpotlightCard } from "@/components/landing/effects"
 
 type ServerStats = { examsCount: number; completionsCount: number; usersCount: number }
 
@@ -189,6 +191,24 @@ const SUBJECTS = [
   "A-Level", "กฎหมายเบื้องต้น", "Anatomy", "Statistics", "ภาษาไทย", "Marketing", "Data Structures", "Psychology",
 ]
 
+const HEADLINE_WORDS = ["smart exam", "flashcard deck", "English lesson", "real conversation", "coding challenge"]
+
+const HIGHLIGHTS = [
+  "AI exams", "Flashcards", "Spaced repetition", "Reading", "Listening", "Dictation", "Speaking coach",
+  "Writing check", "Coding tasks", "Mock exams", "Classrooms", "Daily streak", "Placement test", "MCP server",
+]
+
+const MORE = [
+  { icon: Target, title: "Mock exam builder", text: "Choose questions per topic from any exams you have, or let it focus on your weak spots." },
+  { icon: School, title: "Classrooms", text: "Share a join code, assign exams with due dates and see who struggles with what." },
+  { icon: Repeat, title: "Mistakes come back", text: "Wrong answers return for review until they stick, or become flashcards in one click." },
+  { icon: Trophy, title: "Placement test", text: "20 questions from A1 to C1, with listening, to start at the right level." },
+  { icon: PenLine, title: "Writing check", text: "Paste a work email and get a natural version with each fix explained." },
+  { icon: Flag, title: "Report a problem", text: "Spot a wrong answer? Report it and the exam owner can fix it on the spot." },
+  { icon: Globe2, title: "ภาษาไทย & English", text: "Questions come back in the language of your material." },
+  { icon: FileText, title: "Study summaries", text: "Key concepts summarised before you start each AI exam." },
+]
+
 const STEPS = [
   { icon: Upload, title: "Drop your material", text: "Upload a PDF or paste lecture notes, in Thai or English. The whole document is read, not just the first pages." },
   { icon: BrainCircuit, title: "AI writes & checks", text: "Questions are written across every section, then a second AI pass answers them blind and throws out anything wrong or ambiguous." },
@@ -196,7 +216,8 @@ const STEPS = [
 ]
 
 const FAQ = [
-  { q: "Is it really free?", a: "Yes. Every account can generate 3 AI exams per day at no cost, and accounts created before the free plan launched have no daily limit. Creating exams by hand is always unlimited." },
+  { q: "Is it really free?", a: "Yes. Every account can generate 3 AI exams per day at no cost, and accounts created before the free plan launched have no daily exam limit. Taking exams, flashcard reviews and the built-in lessons are unlimited." },
+  { q: "What can I practise in English?", a: "Reading, listening, dictation, shadowing, voice role-play, writing and vocabulary. Speaking features need a browser with speech recognition (Chrome, Edge or Safari); in others you can type." },
   { q: "What can I upload?", a: "PDF documents or any text you paste: lecture notes, textbook chapters, summaries. Thai and English material both work, and questions come back in the same language." },
   { q: "How accurate are the questions?", a: "Each exam goes through a verification pass: a second AI answers every question without seeing the key, and questions it disagrees with are dropped and replaced." },
   { q: "Why is there a daily limit?", a: "BrainSiftAI runs on a shared free AI quota. The limit keeps it fair, and the counter on this page shows how many AI exams the whole platform can still make today." },
@@ -212,10 +233,13 @@ export default function Home() {
     axiosInstance.get("/api/server/info").then((r) => setStats(r.data)).catch(() => {})
   }, [])
 
-  const startHref = isAuthenticated ? "/create-exam" : "/signup?redirect=%2Fcreate-exam"
+  const featureHref = (path: string) => (isAuthenticated ? path : `/signup?redirect=${encodeURIComponent(path)}`)
+  const startHref = featureHref("/create-exam")
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-hidden">
+    // "clip", not "hidden": hidden would stop the feature tour from staying pinned.
+    <div className="flex min-h-screen flex-col overflow-x-clip">
+      <ScrollProgress />
       <NavbarWrapper />
 
       <main className="flex-1">
@@ -236,8 +260,8 @@ export default function Home() {
                 transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
                 className="text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl md:text-6xl lg:text-7xl"
               >
-                Turn any material into a{" "}
-                <span className="text-gradient animate-gradient-x">smart exam</span>
+                Turn any material into a
+                <RotatingWords words={HEADLINE_WORDS} className="text-gradient animate-gradient-x" />
               </motion.h1>
 
               <motion.p
@@ -246,8 +270,8 @@ export default function Home() {
                 transition={{ duration: 0.7, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
                 className="mx-auto mt-6 max-w-xl text-lg text-muted-foreground lg:mx-0"
               >
-                Upload a PDF or paste your notes. BrainSiftAI writes a practice exam that covers the whole document,
-                double-checks every answer, and explains each one. In minutes, for free.
+                One free place to study: AI exams from your own notes, flashcards that beat forgetting, and English for
+                work that you can read, hear and speak.
               </motion.p>
 
               <motion.div
@@ -273,7 +297,7 @@ export default function Home() {
                 transition={{ delay: 0.45 }}
                 className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground lg:justify-start"
               >
-                {["No credit card", "Thai & English", "Verified answers"].map((t) => (
+                {["No credit card", "Thai & English", "Verified answers", "Daily streak"].map((t) => (
                   <li key={t} className="flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-emerald-400" /> {t}</li>
                 ))}
               </motion.ul>
@@ -285,6 +309,17 @@ export default function Home() {
           </div>
         </section>
 
+        {/* FEATURE MARQUEE */}
+        <div aria-hidden className="relative py-4 [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
+          <div className="flex w-max animate-marquee gap-8 [animation-direction:reverse] [animation-duration:55s]">
+            {[...HIGHLIGHTS, ...HIGHLIGHTS].map((h, i) => (
+              <span key={i} className="flex items-center gap-8 whitespace-nowrap text-2xl font-bold tracking-tight text-foreground/70">
+                {h} <Sparkles className="h-4 w-4 text-primary" />
+              </span>
+            ))}
+          </div>
+        </div>
+
         {/* SUBJECT MARQUEE */}
         <section aria-label="Subjects" className="relative border-y border-border/50 py-6 [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
           <div className="flex w-max animate-marquee gap-3">
@@ -294,93 +329,55 @@ export default function Home() {
           </div>
         </section>
 
+        {/* STATEMENT */}
+        <section className="px-4 py-28 md:py-40">
+          <ScrollRevealText
+            text="Reading once is not learning. Test yourself, hear it, say it out loud, and meet it again right before you forget."
+            className="mx-auto max-w-4xl text-center text-3xl font-bold leading-snug tracking-tight md:text-5xl md:leading-tight"
+          />
+        </section>
+
+        <FeatureShowcase href={featureHref} />
+
         {/* HOW IT WORKS */}
         <section className="px-4 py-24">
           <div className="mx-auto max-w-6xl">
             <SectionHeading eyebrow="How it works" title={<>From notes to exam in <span className="text-gradient">three steps</span></>} />
             <div className="relative grid gap-6 md:grid-cols-3">
-              <div className="pointer-events-none absolute left-[16%] right-[16%] top-10 hidden h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent md:block" />
+              <motion.div
+                initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true, margin: "-120px" }} transition={{ duration: 1.4, ease: "easeInOut" }}
+                className="pointer-events-none absolute left-[16%] right-[16%] top-14 hidden h-px origin-left bg-gradient-to-r from-brand-violet via-brand-indigo to-brand-cyan md:block"
+              />
               {STEPS.map((step, i) => (
-                <Reveal key={step.title} delay={i * 0.12} className="relative rounded-2xl border border-border/70 glass p-7 text-center transition-transform hover:-translate-y-1">
-                  <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl bg-brand-gradient text-white shadow-[0_10px_30px_-10px_hsl(262_83%_60%/0.9)]">
-                    <step.icon className="h-6 w-6" />
-                  </div>
-                  <p className="mb-1 text-xs font-semibold text-primary">STEP {i + 1}</p>
-                  <h3 className="mb-2 text-lg font-semibold">{step.title}</h3>
-                  <p className="text-sm text-muted-foreground">{step.text}</p>
+                <Reveal key={step.title} delay={i * 0.25} y={40} className="relative">
+                  <SpotlightCard className="p-7 text-center">
+                    <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl bg-brand-gradient text-white shadow-[0_10px_30px_-10px_hsl(262_83%_60%/0.9)] transition-transform group-hover:rotate-6 group-hover:scale-110">
+                      <step.icon className="h-6 w-6" />
+                    </div>
+                    <p className="mb-1 text-xs font-semibold text-primary">STEP {i + 1}</p>
+                    <h3 className="mb-2 text-lg font-semibold">{step.title}</h3>
+                    <p className="text-sm text-muted-foreground">{step.text}</p>
+                  </SpotlightCard>
                 </Reveal>
               ))}
             </div>
           </div>
         </section>
 
-        {/* BENTO FEATURES */}
+        {/* MORE FEATURES */}
         <section className="px-4 py-12">
           <div className="mx-auto max-w-6xl">
-            <SectionHeading
-              eyebrow="Why BrainSiftAI"
-              title={<>Built for <span className="text-gradient">serious studying</span></>}
-              subtitle="Not just another quiz generator. Every exam is checked, explained and built from the whole document."
-            />
-            <div className="grid auto-rows-[minmax(180px,auto)] gap-4 md:grid-cols-6">
-              <Reveal className="group relative overflow-hidden rounded-3xl border border-border/70 glass p-7 md:col-span-4 md:row-span-2">
-                <ShieldCheck className="mb-4 h-9 w-9 text-emerald-400" />
-                <h3 className="text-2xl font-semibold">Answers verified by a second AI</h3>
-                <p className="mt-2 max-w-md text-muted-foreground">
-                  After the questions are written, an independent pass answers each one blind. Wrong keys and ambiguous questions are removed and replaced automatically.
-                </p>
-                <div className="mt-8 space-y-2.5">
-                  {[
-                    { t: "Which organelle performs photosynthesis?", ok: true },
-                    { t: "Which planet is the largest? (two answers fit)", ok: false },
-                    { t: "What enzyme fixes CO₂ in the Calvin cycle?", ok: true },
-                  ].map((row, i) => (
-                    <motion.div
-                      key={row.t}
-                      initial={{ opacity: 0, x: -16 }}
-                      whileInView={{ opacity: 1, x: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ delay: 0.2 + i * 0.15 }}
-                      className={cn("flex items-center justify-between gap-4 rounded-xl border px-4 py-3 text-sm", row.ok ? "border-border/60 bg-background/40" : "border-red-400/40 bg-red-400/10 line-through decoration-red-400/70")}
-                    >
-                      <span className="truncate">{row.t}</span>
-                      <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs no-underline", row.ok ? "bg-emerald-400/15 text-emerald-400" : "bg-red-400/15 text-red-400")}>
-                        {row.ok ? "verified" : "dropped"}
-                      </span>
-                    </motion.div>
-                  ))}
-                </div>
-              </Reveal>
-
-              <Reveal delay={0.05} className="rounded-3xl border border-border/70 glass p-6 md:col-span-2">
-                <Lightbulb className="mb-3 h-7 w-7 text-amber-300" />
-                <h3 className="text-lg font-semibold">Explanations for every question</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Know why an answer is right, not just that it is.</p>
-              </Reveal>
-
-              <Reveal delay={0.1} className="rounded-3xl border border-border/70 glass p-6 md:col-span-2">
-                <Layers className="mb-3 h-7 w-7 text-brand-cyan" />
-                <h3 className="text-lg font-semibold">Covers the whole document</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Questions are spread from the first page to the last.</p>
-              </Reveal>
-
-              <Reveal delay={0.05} className="rounded-3xl border border-border/70 glass p-6 md:col-span-2">
-                <Globe2 className="mb-3 h-7 w-7 text-brand-pink" />
-                <h3 className="text-lg font-semibold">ภาษาไทย & English</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Questions come back in the language of your material.</p>
-              </Reveal>
-
-              <Reveal delay={0.1} className="rounded-3xl border border-border/70 glass p-6 md:col-span-2">
-                <Timer className="mb-3 h-7 w-7 text-primary" />
-                <h3 className="text-lg font-semibold">Real exam conditions</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Timed attempts, instant scoring and full answer review.</p>
-              </Reveal>
-
-              <Reveal delay={0.15} className="rounded-3xl border border-border/70 glass p-6 md:col-span-2">
-                <FileText className="mb-3 h-7 w-7 text-emerald-400" />
-                <h3 className="text-lg font-semibold">Study summary included</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Key concepts summarised before you start.</p>
-              </Reveal>
+            <SectionHeading eyebrow="And more" title={<>The details that <span className="text-gradient">make it stick</span></>} />
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {MORE.map((f, i) => (
+                <Reveal key={f.title} delay={(i % 4) * 0.08} y={32}>
+                  <SpotlightCard>
+                    <f.icon className="mb-3 h-7 w-7 text-primary transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110" />
+                    <h3 className="font-semibold">{f.title}</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">{f.text}</p>
+                  </SpotlightCard>
+                </Reveal>
+              ))}
             </div>
           </div>
         </section>
@@ -420,7 +417,7 @@ export default function Home() {
                 quiz you one question at a time, and track your scores. You choose exactly what each token may do.
               </p>
               <ul className="mt-6 space-y-2 text-sm">
-                {["Create exams from anything in your chat", "Quiz-me mode with instant feedback", "Scoped tokens you can revoke anytime"].map((t) => (
+                {["Create exams and flashcard decks from your chat", "Quiz-me mode and card reviews with instant feedback", "Scoped tokens you can revoke anytime"].map((t) => (
                   <li key={t} className="flex items-center gap-2"><Bot className="h-4 w-4 text-primary" /> {t}</li>
                 ))}
               </ul>
@@ -435,7 +432,7 @@ export default function Home() {
     https://<api-host>/mcp \\
     --header "Authorization: Bearer bsk_…"
 
-`}<span className="text-emerald-300">✓ Connected: 12 tools</span>{`
+`}<span className="text-emerald-300">✓ Connected: 20 tools</span>{`
 
 > quiz me on photosynthesis
 
@@ -454,7 +451,7 @@ export default function Home() {
               {[
                 { icon: Zap, title: "3 AI exams / day", text: "Every account, every day. Failed generations don't count." },
                 { icon: InfinityIcon, title: "Unlimited for early members", text: "Accounts from before the free plan keep generating without a daily cap." },
-                { icon: Sparkles, title: "Unlimited manual exams", text: "Write your own questions, take public exams and review answers anytime." },
+                { icon: Sparkles, title: "Unlimited practice", text: "Exams, flashcard reviews and built-in lessons have no limit. AI extras such as role-play have a daily allowance." },
               ].map((c, i) => (
                 <Reveal key={c.title} delay={i * 0.1} className="rounded-2xl border border-border/70 glass p-7">
                   <c.icon className="mb-4 h-8 w-8 text-primary" />
@@ -491,8 +488,8 @@ export default function Home() {
           <Reveal className="relative mx-auto max-w-5xl overflow-hidden rounded-[2rem] border border-primary/30 p-10 text-center md:p-16">
             <div className="absolute inset-0 -z-10 bg-brand-gradient opacity-20" />
             <div className="absolute -top-24 left-1/2 -z-10 h-64 w-64 -translate-x-1/2 rounded-full bg-primary/40 blur-3xl" />
-            <h2 className="text-3xl font-bold tracking-tight md:text-5xl">Your next exam is one upload away</h2>
-            <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Join learners turning their notes into practice that actually sticks.</p>
+            <h2 className="text-3xl font-bold tracking-tight md:text-5xl">Start your streak today</h2>
+            <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Ten minutes a day: a few cards, one lesson, one conversation.</p>
             <Button size="xl" variant="glow" asChild className="mt-8 group">
               <Link href={startHref}>Start for free <ArrowRight className="transition-transform group-hover:translate-x-1" /></Link>
             </Button>

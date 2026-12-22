@@ -14,9 +14,9 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const thai = Noto_Sans_Thai({ subsets: ["thai"], variable: "--font-thai", display: "swap" });
 
 export const metadata: Metadata = {
-    title: "BrainSiftAI – Turn any material into a smart exam",
+    title: "BrainSiftAI – AI exams, flashcards and English practice",
     description:
-        "Upload a PDF or paste your notes and BrainSiftAI writes a verified practice exam with explanations in minutes. Free for everyone.",
+        "Turn your notes into verified exams, remember with spaced-repetition flashcards, and practise English by reading, listening and speaking. Free for everyone.",
 };
 
 export const viewport: Viewport = {
